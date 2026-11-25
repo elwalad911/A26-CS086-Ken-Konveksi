@@ -1,0 +1,36 @@
+# Environment & Kredensial Sensitif
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Node.js / Frontend / Backend
+node_modules/
+.next/
+dist/
+build/
+npm-debug.log*
+
+# Python / AI & Data Science
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+env/
+.ipynb_checkpoints/
+
+# Data Sensitif Mitra UMKM & File Model Besar
+data/raw/
+*.csv
+*.xlsx
+*.h5
+*.pt
+*.pkl
+*.onnx
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
