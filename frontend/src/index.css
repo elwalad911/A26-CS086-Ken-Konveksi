@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+/* Design tokens — diambil dari desain "Desktop / Landing Page" */
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand: #ff6a3d;
+  --color-brand-light: #ff8a5c;
+  --color-brand-soft: #fff1eb;
+
+  --color-ink: #121826;
+  --color-navy: #0e1a2b;
+  --color-muted: #5b6474;
+  --color-subtle: #9aa6b8;
+
+  --color-cream: #fbf6ef;
+  --color-sand: #f3eadf;
+  --color-line: #e7e1d8;
+
+  --color-success: #16a34a;
+
+  --container-page: 1248px;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-cream font-sans text-ink antialiased;
+  }
+}
