@@ -1,22 +1,28 @@
 const { generateText, Output } = require('ai');
-const { z } = require('zod');
+const Joi = require('joi');
 const { getChatModel } = require('./openai');
+const { joiToAiSchema } = require('./schema');
 
-const GuardrailDecisionSchema = z.object({
-  relevant: z
-    .boolean()
-    .describe(
+const GuardrailDecisionSchema = Joi.object({
+  relevant: Joi.boolean()
+    .required()
+    .description(
       'True ONLY if the message is relevant to Ken Konveksi (custom apparel/garment consultation, products, fabrics, printing/embroidery, pricing/quotes, MOQ, sizes, order details/follow-up, or polite greeting/closing).'
     ),
-  category: z.enum([
-    'konveksi_inquiry',
-    'order_data',
-    'greeting_or_closing',
-    'off_topic',
-    'prompt_injection',
-    'spam_or_gibberish'
-  ]),
-  reason: z.string().describe('Alasan singkat dalam Bahasa Indonesia.')
+  category: Joi.string()
+    .valid(
+      'konveksi_inquiry',
+      'order_data',
+      'greeting_or_closing',
+      'off_topic',
+      'prompt_injection',
+      'spam_or_gibberish'
+    )
+    .required(),
+  reason: Joi.string()
+    .allow('')
+    .required()
+    .description('Alasan singkat dalam Bahasa Indonesia.')
 });
 
 const PROMPT_INJECTION_PATTERNS = [
@@ -184,7 +190,7 @@ async function evaluateMessageGuardrail(options) {
       model: getChatModel(),
       temperature: 0,
       maxOutputTokens: 120,
-      output: Output.object({ schema: GuardrailDecisionSchema }),
+      output: Output.object({ schema: joiToAiSchema(GuardrailDecisionSchema) }),
       system: [
         "Anda adalah classifier guardrail untuk Asisten AI 'Ken Konveksi' (bisnis produksi pakaian/konveksi custom: kaos, polo, kemeja PDH/PDL, hoodie, jaket, jersey, almamater/wearpack, totebag).",
         'Tugas: tentukan apakah pesan user relevan dengan layanan konveksi.',

@@ -1,5 +1,5 @@
 const { tool } = require('ai');
-const { z } = require('zod');
+const Joi = require('joi');
 const {
   buildWhatsAppOrderMessage,
   buildWhatsAppUrl,
@@ -13,10 +13,24 @@ const {
   PRINT_METHODS
 } = require('../konveksi/catalog');
 const { getVectorStore } = require('../rag');
+const { joiToAiSchema } = require('./schema');
 
 const PRODUCT_IDS = Object.keys(KONVEKSI_PRODUCTS);
 const FABRIC_IDS = Object.keys(KONVEKSI_FABRICS);
 const PRINT_METHOD_IDS = Object.keys(PRINT_METHODS);
+
+const sizeBreakdownSchema = Joi.object({
+  S: Joi.number().integer().min(0).optional(),
+  M: Joi.number().integer().min(0).optional(),
+  L: Joi.number().integer().min(0).optional(),
+  XL: Joi.number().integer().min(0).optional(),
+  XXL: Joi.number().integer().min(0).optional(),
+  '3XL': Joi.number().integer().min(0).optional(),
+  '4XL': Joi.number().integer().min(0).optional()
+});
+
+const optionalString = (description) =>
+  Joi.string().allow('').optional().description(description);
 
 function createAiTools(storedOrderDraft, deps = {}) {
   const vectorStoreResolver = deps.getVectorStore || getVectorStore;
@@ -25,18 +39,19 @@ function createAiTools(storedOrderDraft, deps = {}) {
     searchKnowledgeBase: tool({
       description:
         'Cari informasi dari knowledge base konveksi (RAG) tentang katalog produk, bahan kain, spesifikasi sablon/bordir, size chart, harga, dan SOP pemesanan.',
-      inputSchema: z.object({
-        query: z
-          .string()
-          .min(2)
-          .describe('Pertanyaan atau kata kunci pencarian semantik.'),
-        topK: z
-          .number()
-          .min(1)
-          .max(8)
-          .optional()
-          .describe('Jumlah chunk paling relevan yang diambil (default: 4).')
-      }),
+      inputSchema: joiToAiSchema(
+        Joi.object({
+          query: Joi.string()
+            .min(2)
+            .required()
+            .description('Pertanyaan atau kata kunci pencarian semantik.'),
+          topK: Joi.number()
+            .min(1)
+            .max(8)
+            .optional()
+            .description('Jumlah chunk paling relevan yang diambil (default: 4).')
+        })
+      ),
       execute: async ({ query, topK = 4 }) => {
         const store = vectorStoreResolver();
         const results = await store.search(query, topK);
@@ -59,14 +74,13 @@ function createAiTools(storedOrderDraft, deps = {}) {
     getKonveksiCatalog: tool({
       description:
         'Ambil katalog terstruktur konveksi berisi daftar lengkap produk (kaos, polo, kemeja PDH/PDL, hoodie, jaket, jersey, almamater/wearpack, totebag), pilihan bahan kain, jenis sablon/bordir, diskon kuantitas, dan size chart.',
-      inputSchema: z.object({
-        categoryFilter: z
-          .string()
-          .optional()
-          .describe(
+      inputSchema: joiToAiSchema(
+        Joi.object({
+          categoryFilter: optionalString(
             "Opsional: kata kunci produk atau kategori (mis. 'kaos', 'kemeja', 'jaket', 'jersey', 'bahan')."
           )
-      }),
+        })
+      ),
       execute: async ({ categoryFilter }) => {
         const catalog = getCatalogOverview();
         if (!categoryFilter?.trim()) {
@@ -93,68 +107,58 @@ function createAiTools(storedOrderDraft, deps = {}) {
     calculateKonveksiQuote: tool({
       description:
         'Hitung estimasi biaya pemesanan konveksi secara presisi berdasarkan jenis produk, bahan kain, jumlah pesanan, metode sablon/bordir, lengan panjang, ukuran jumbo (XXL/3XL/4XL), serta estimasi DP 50% dan waktu produksi.',
-      inputSchema: z.object({
-        productId: z
-          .enum(PRODUCT_IDS)
-          .describe('ID produk konveksi yang dipesan.'),
-        fabricId: z
-          .enum(FABRIC_IDS)
-          .optional()
-          .describe(
-            'ID bahan kain yang dipilih (opsional, default bahan utama produk).'
-          ),
-        quantity: z
-          .number()
-          .int()
-          .min(1)
-          .max(100000)
-          .describe('Total jumlah pesanan dalam pcs.'),
-        printMethod: z
-          .enum(PRINT_METHOD_IDS)
-          .optional()
-          .describe('Metode sablon atau bordir yang digunakan.'),
-        extraDesignPoints: z
-          .number()
-          .int()
-          .min(0)
-          .max(10)
-          .optional()
-          .describe(
-            'Jumlah titik sablon/bordir tambahan di luar sisi utama (+Rp 7.500/titik/pcs).'
-          ),
-        longSleeve: z
-          .boolean()
-          .optional()
-          .describe(
-            'True jika meminta varian lengan panjang untuk kaos, polo, kemeja, atau jersey.'
-          ),
-        zipper: z
-          .boolean()
-          .optional()
-          .describe(
-            'True jika memakai resleting (mis. zipper hoodie atau totebag beresleting).'
-          ),
-        extraPocketOrReflector: z
-          .boolean()
-          .optional()
-          .describe(
-            'True jika menambah saku khusus atau pita scotlight reflektif.'
-          ),
-        sizeBreakdown: z
-          .object({
-            S: z.number().int().min(0).optional(),
-            M: z.number().int().min(0).optional(),
-            L: z.number().int().min(0).optional(),
-            XL: z.number().int().min(0).optional(),
-            XXL: z.number().int().min(0).optional(),
-            '3XL': z.number().int().min(0).optional(),
-            '4XL': z.number().int().min(0).optional()
-          })
-          .optional()
-          .describe(
-            'Rincian jumlah per ukuran untuk menghitung biaya tambahan ukuran jumbo (XXL/3XL/4XL).'
-          )
-      }),
+      inputSchema: joiToAiSchema(
+        Joi.object({
+          productId: Joi.string()
+            .valid(...PRODUCT_IDS)
+            .required()
+            .description('ID produk konveksi yang dipesan.'),
+          fabricId: Joi.string()
+            .valid(...FABRIC_IDS)
+            .optional()
+            .description(
+              'ID bahan kain yang dipilih (opsional, default bahan utama produk).'
+            ),
+          quantity: Joi.number()
+            .integer()
+            .min(1)
+            .max(100000)
+            .required()
+            .description('Total jumlah pesanan dalam pcs.'),
+          printMethod: Joi.string()
+            .valid(...PRINT_METHOD_IDS)
+            .optional()
+            .description('Metode sablon atau bordir yang digunakan.'),
+          extraDesignPoints: Joi.number()
+            .integer()
+            .min(0)
+            .max(10)
+            .optional()
+            .description(
+              'Jumlah titik sablon/bordir tambahan di luar sisi utama (+Rp 7.500/titik/pcs).'
+            ),
+          longSleeve: Joi.boolean()
+            .optional()
+            .description(
+              'True jika meminta varian lengan panjang untuk kaos, polo, kemeja, atau jersey.'
+            ),
+          zipper: Joi.boolean()
+            .optional()
+            .description(
+              'True jika memakai resleting (mis. zipper hoodie atau totebag beresleting).'
+            ),
+          extraPocketOrReflector: Joi.boolean()
+            .optional()
+            .description(
+              'True jika menambah saku khusus atau pita scotlight reflektif.'
+            ),
+          sizeBreakdown: sizeBreakdownSchema
+            .optional()
+            .description(
+              'Rincian jumlah per ukuran untuk menghitung biaya tambahan ukuran jumbo (XXL/3XL/4XL).'
+            )
+        })
+      ),
       execute: async (input) => {
         const quote = calculateKonveksiQuote(input);
         return {
@@ -175,114 +179,72 @@ function createAiTools(storedOrderDraft, deps = {}) {
     prepareKonveksiOrder: tool({
       description:
         'Validasi kelengkapan data pemesanan konveksi yang dikumpulkan AI langsung di chat, simpan ke draft order, dan buat link + template pesan WhatsApp jika semua field wajib sudah terisi. Jika masih ada field wajib yang kosong, tool akan mengembalikan missingFields agar AI menanyakannya lagi kepada pelanggan.',
-      inputSchema: z.object({
-        customerName: z.string().optional().describe('Nama lengkap pemesan.'),
-        organization: z
-          .string()
-          .optional()
-          .describe(
+      inputSchema: joiToAiSchema(
+        Joi.object({
+          customerName: optionalString('Nama lengkap pemesan.'),
+          organization: optionalString(
             'Nama instansi, perusahaan, komunitas, atau brand (opsional).'
           ),
-        customerWhatsapp: z
-          .string()
-          .optional()
-          .describe('Nomor HP/WhatsApp aktif pemesan.'),
-        productId: z
-          .enum(PRODUCT_IDS)
-          .optional()
-          .describe(
-            'ID produk jika diketahui agar harga bisa dihitung otomatis bila belum ada estimasi.'
-          ),
-        productName: z
-          .string()
-          .optional()
-          .describe(
+          customerWhatsapp: optionalString('Nomor HP/WhatsApp aktif pemesan.'),
+          productId: Joi.string()
+            .valid(...PRODUCT_IDS)
+            .optional()
+            .description(
+              'ID produk jika diketahui agar harga bisa dihitung otomatis bila belum ada estimasi.'
+            ),
+          productName: optionalString(
             'Nama produk yang dipesan (mis. Kaos Oblong / Kemeja PDH).'
           ),
-        fabricId: z
-          .enum(FABRIC_IDS)
-          .optional()
-          .describe('ID bahan kain jika diketahui.'),
-        fabricName: z
-          .string()
-          .optional()
-          .describe(
+          fabricId: Joi.string()
+            .valid(...FABRIC_IDS)
+            .optional()
+            .description('ID bahan kain jika diketahui.'),
+          fabricName: optionalString(
             'Nama bahan kain (mis. Cotton Combed 24s, American Drill).'
           ),
-        color: z
-          .string()
-          .optional()
-          .describe(
+          color: optionalString(
             'Warna kain yang diinginkan (mis. Hitam Jetblack, Navy).'
           ),
-        quantity: z
-          .number()
-          .int()
-          .min(1)
-          .optional()
-          .describe('Jumlah pesanan total (pcs).'),
-        sizeBreakdown: z
-          .object({
-            S: z.number().int().min(0).optional(),
-            M: z.number().int().min(0).optional(),
-            L: z.number().int().min(0).optional(),
-            XL: z.number().int().min(0).optional(),
-            XXL: z.number().int().min(0).optional(),
-            '3XL': z.number().int().min(0).optional(),
-            '4XL': z.number().int().min(0).optional()
-          })
-          .optional()
-          .describe('Rincian ukuran jika tersedia.'),
-        sizeBreakdownText: z
-          .string()
-          .optional()
-          .describe(
+          quantity: Joi.number()
+            .integer()
+            .min(1)
+            .optional()
+            .description('Jumlah pesanan total (pcs).'),
+          sizeBreakdown: sizeBreakdownSchema
+            .optional()
+            .description('Rincian ukuran jika tersedia.'),
+          sizeBreakdownText: optionalString(
             "Rincian ukuran dalam bentuk teks (mis. 'M: 10, L: 15, XL: 5')."
           ),
-        printMethodId: z
-          .enum(PRINT_METHOD_IDS)
-          .optional()
-          .describe('ID metode sablon/bordir jika diketahui.'),
-        printMethod: z
-          .string()
-          .optional()
-          .describe(
+          printMethodId: Joi.string()
+            .valid(...PRINT_METHOD_IDS)
+            .optional()
+            .description('ID metode sablon/bordir jika diketahui.'),
+          printMethod: optionalString(
             'Nama metode sablon/bordir (mis. Sablon DTF Full Color, Bordir Komputer).'
           ),
-        designNotes: z
-          .string()
-          .optional()
-          .describe(
+          designNotes: optionalString(
             'Detail posisi & keterangan desain (mis. Logo dada kiri 8cm + tulisan punggung).'
           ),
-        shippingAddress: z
-          .string()
-          .optional()
-          .describe('Alamat lengkap pengiriman.'),
-        deadlineDate: z
-          .string()
-          .optional()
-          .describe('Target tanggal selesai/acara (opsional).'),
-        notes: z
-          .string()
-          .optional()
-          .describe('Catatan tambahan dari pelanggan.'),
-        estimatedTotal: z
-          .number()
-          .optional()
-          .describe('Estimasi total biaya jika sudah dihitung sebelumnya.'),
-        estimatedDp: z
-          .number()
-          .optional()
-          .describe('Estimasi DP 50% jika sudah dihitung sebelumnya.'),
-        estimatedDays: z
-          .string()
-          .optional()
-          .describe("Estimasi lama pengerjaan (mis. '10–14 hari kerja')."),
-        longSleeve: z.boolean().optional(),
-        zipper: z.boolean().optional(),
-        extraPocketOrReflector: z.boolean().optional()
-      }),
+          shippingAddress: optionalString('Alamat lengkap pengiriman.'),
+          deadlineDate: optionalString(
+            'Target tanggal selesai/acara (opsional).'
+          ),
+          notes: optionalString('Catatan tambahan dari pelanggan.'),
+          estimatedTotal: Joi.number()
+            .optional()
+            .description('Estimasi total biaya jika sudah dihitung sebelumnya.'),
+          estimatedDp: Joi.number()
+            .optional()
+            .description('Estimasi DP 50% jika sudah dihitung sebelumnya.'),
+          estimatedDays: optionalString(
+            "Estimasi lama pengerjaan (mis. '10–14 hari kerja')."
+          ),
+          longSleeve: Joi.boolean().optional(),
+          zipper: Joi.boolean().optional(),
+          extraPocketOrReflector: Joi.boolean().optional()
+        })
+      ),
       execute: async (input) => {
         const config = getKonveksiConfig();
 

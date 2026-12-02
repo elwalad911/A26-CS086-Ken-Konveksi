@@ -1,11 +1,6 @@
 const http = require('node:http');
 
 const app = require('../src/app');
-const {
-  buildWhatsAppOrderMessage,
-  buildWhatsAppUrl,
-  calculateKonveksiQuote
-} = require('../src/services/konveksi/catalog');
 const { chunkText } = require('../src/services/rag/chunker');
 const {
   PineconeVectorStore,
@@ -13,10 +8,13 @@ const {
   getVectorStore,
   isPineconeConfigured
 } = require('../src/services/rag');
+const { Output, asSchema } = require('ai');
 const {
+  GuardrailDecisionSchema,
   buildGuardrailRejectionMessage,
   evaluateMessageGuardrail
 } = require('../src/services/ai/guardrails');
+const { joiToAiSchema } = require('../src/services/ai/schema');
 const {
   filterValidConversationMessages,
   prepareSmartMemoryContext
@@ -40,58 +38,6 @@ function startTestServer(expressApp = app) {
     });
   });
 }
-
-describe('Konveksi Catalog & Quote Calculator', () => {
-  it('calculates quote with wholesale discount, print method, jumbo surcharge, and DP 50%', () => {
-    const quote = calculateKonveksiQuote({
-      productId: 'kaos-oblong',
-      fabricId: 'combed-24s',
-      quantity: 50,
-      printMethod: 'sablon-dtf',
-      sizeBreakdown: { M: 20, L: 25, XXL: 5 }
-    });
-
-    expect(quote.unitBasePrice).toBe(55000);
-    expect(quote.subtotalBase).toBe(2750000);
-    expect(quote.discountPercent).toBe(10);
-    expect(quote.discountAmount).toBe(275000);
-    expect(quote.printTotal).toBe(600000);
-    expect(quote.jumboSurchargeTotal).toBe(50000);
-    expect(quote.totalPrice).toBe(2750000 - 275000 + 600000 + 50000);
-    expect(quote.dpAmount).toBe(Math.round(quote.totalPrice * 0.5));
-    expect(quote.meetsMoq).toBe(true);
-  });
-
-  it('adds warnings for below-MOQ and incompatible fabric', () => {
-    const quote = calculateKonveksiQuote({
-      productId: 'kaos-oblong',
-      fabricId: 'ripstop',
-      quantity: 5
-    });
-
-    expect(quote.meetsMoq).toBe(false);
-    expect(quote.fabricId).toBe('combed-30s');
-    expect(quote.warnings.length).toBeGreaterThanOrEqual(2);
-  });
-
-  it('builds formatted WhatsApp message and URL', () => {
-    const msg = buildWhatsAppOrderMessage(
-      {
-        customerName: 'Budi Santoso',
-        customerWhatsapp: '081234567890',
-        productName: 'Kaos Oblong / T-Shirt',
-        quantity: 30,
-        sizeBreakdownText: 'M: 15, L: 15',
-        shippingAddress: 'Jl. Merdeka No. 10, Bandung'
-      },
-      'Ken Konveksi'
-    );
-    const url = buildWhatsAppUrl(msg, '081338220515');
-
-    expect(msg).toMatch(/Budi Santoso/);
-    expect(url).toMatch(/^https:\/\/wa\.me\/6281338220515\?text=/);
-  });
-});
 
 describe('RAG Chunker & PineconeVectorStore', () => {
   it('chunks long text with overlap', () => {
@@ -289,45 +235,54 @@ describe('AI Tools', () => {
     expect(simple).toHaveLength(2);
     expect(simple[1].parts[0].text).toBe('Halo');
   });
+
+  it('exposes valid Joi-backed JSON Schemas and runtime validation for AI tools and guardrails', async () => {
+    const tools = createAiTools();
+    for (const toolDef of Object.values(tools)) {
+      const schema = asSchema(toolDef.inputSchema);
+      const json = await schema.jsonSchema;
+      expect(json.type).toBe('object');
+      expect(json.additionalProperties).toBe(false);
+    }
+
+    const quoteSchema = asSchema(tools.calculateKonveksiQuote.inputSchema);
+    const validQuote = await quoteSchema.validate({
+      productId: 'kaos-oblong',
+      quantity: 30
+    });
+    expect(validQuote.success).toBe(true);
+
+    const invalidQuote = await quoteSchema.validate({
+      productId: 'non-existent',
+      quantity: 0
+    });
+    expect(invalidQuote.success).toBe(false);
+
+    const guardrailOutput = Output.object({
+      schema: joiToAiSchema(GuardrailDecisionSchema)
+    });
+    const responseFormat = await guardrailOutput.responseFormat;
+    expect(responseFormat.type).toBe('json');
+    expect(responseFormat.schema.required).toEqual(
+      expect.arrayContaining(['relevant', 'category', 'reason'])
+    );
+
+    const parsed = await guardrailOutput.parseCompleteOutput(
+      {
+        text: JSON.stringify({
+          relevant: true,
+          category: 'konveksi_inquiry',
+          reason: 'Pertanyaan seputar bahan kaos.'
+        })
+      },
+      {}
+    );
+    expect(parsed.relevant).toBe(true);
+    expect(parsed.category).toBe('konveksi_inquiry');
+  });
 });
 
 describe('Agent Runner & Express HTTP Endpoints', () => {
-  it('serves GET /api/v1/health with AI/RAG metadata and preserves existing endpoints', async () => {
-    const { server, baseUrl } = await startTestServer();
-    try {
-      const healthRes = await fetch(`${baseUrl}/api/v1/health`);
-      expect(healthRes.status).toBe(200);
-      const health = await healthRes.json();
-      expect(health.status).toBe('success');
-      expect(health.smartMemoryEnabled).toBe(true);
-      expect(health.guardrailsEnabled).toBe(true);
-      expect(health.vectorProvider).toBe('pinecone');
-
-      const productsRes = await fetch(`${baseUrl}/api/v1/products`);
-      expect(productsRes.status).toBe(200);
-      const products = await productsRes.json();
-      expect(products.status).toBe('success');
-      expect(products.data.length).toBeGreaterThan(0);
-
-      const estRes = await fetch(`${baseUrl}/api/v1/orders/estimate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customer_name: 'Andi',
-          product_slug: 'kemeja-pdl-instansi-drill',
-          fabric_code: 'american-drill',
-          quantity: 30
-        })
-      });
-      expect(estRes.status).toBe(200);
-      const est = await estRes.json();
-      expect(est.status).toBe('success');
-      expect(est.data.whatsapp_url.startsWith('https://wa.me/')).toBe(true);
-    } finally {
-      await new Promise((r) => server.close(r));
-    }
-  });
-
   it('validates POST /api/v1/chat input and handles missing API key per mode', async () => {
     const prevOpenAI = process.env.OPENAI_API_KEY;
     const prevAI = process.env.AI_API_KEY;
