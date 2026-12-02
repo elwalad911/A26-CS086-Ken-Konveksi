@@ -1,5 +1,10 @@
-const axios = require('axios');
 const { chatSchema } = require('../validators/requestValidator');
+const { isOpenAIConfigured } = require('../services/ai/openai');
+const {
+  normalizeIncomingMessages,
+  runAgentChat,
+  streamAgentChat
+} = require('../services/ai/agent');
 
 const FALLBACK_RESPONSE = {
   status: 'success',
@@ -12,57 +17,99 @@ const FALLBACK_RESPONSE = {
   }
 };
 
-const handleChat = async (req, res) => {
-  // 1. Validasi input Joi
-  const { error, value } = chatSchema.validate(req.body, { abortEarly: false });
-  if (error) {
-    return res.status(400).json({
-      status: 'error',
-      message: 'Validasi input chat gagal',
-      errors: error.details.map((detail) => detail.message)
-    });
-  }
+function createChatHandler(deps = {}) {
+  const checkOpenAI = deps.isOpenAIConfigured || isOpenAIConfigured;
+  const runAgent = deps.runAgentChat || runAgentChat;
+  const streamAgent = deps.streamAgentChat || streamAgentChat;
 
-  const { message, history } = value;
-  const aiServiceUrl = process.env.AI_SERVICE_URL;
+  return async (req, res) => {
+    // 1. Validasi input Joi
+    const { error, value } = chatSchema.validate(req.body, { abortEarly: false });
+    if (error) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Validasi input chat gagal',
+        errors: error.details.map((detail) => detail.message)
+      });
+    }
 
-  if (!aiServiceUrl) {
-    return res.status(200).json(FALLBACK_RESPONSE);
-  }
+    const hasUiMessages =
+      Array.isArray(value.messages) && value.messages.length > 0;
+    const shouldStream =
+      typeof value.stream === 'boolean'
+        ? value.stream
+        : req.query?.stream === 'true'
+          ? true
+          : req.query?.stream === 'false'
+            ? false
+            : hasUiMessages;
 
-  try {
-    // Sesuaikan format payload dengan endpoint AI (mendukung format messages array Swagger)
-    const aiPayload = {
-      message,
-      history,
-      messages: [...history, { role: 'user', content: message }]
-    };
-
-    const response = await axios.post(aiServiceUrl, aiPayload, {
-      timeout: 12000, // Timeout 12 detik sesuai §4.3 PRD
-      headers: { 'Content-Type': 'application/json' }
-    });
-
-    const aiData = response.data || {};
-    const replyText =
-      aiData.reply ||
-      aiData.message ||
-      (aiData.data && aiData.data.reply) ||
-      FALLBACK_RESPONSE.data.reply;
-
-    return res.status(200).json({
-      status: 'success',
-      is_fallback: false,
-      data: {
-        reply: replyText,
-        suggested_fabrics: aiData.suggested_fabrics || [],
-        sources: aiData.sources || ['ai_knowledge_base']
+    // 2. Pastikan API key tersedia
+    if (!checkOpenAI()) {
+      if (shouldStream) {
+        return res.status(500).json({
+          status: 'error',
+          error:
+            'OPENAI_API_KEY belum dikonfigurasi. Salin .env.example ke .env lalu isi OPENAI_API_KEY Anda.',
+          message: 'OPENAI_API_KEY belum dikonfigurasi.'
+        });
       }
-    });
-  } catch (err) {
-    console.error('[AI Proxy Error - Mengaktifkan Fallback]:', err.message);
-    return res.status(200).json(FALLBACK_RESPONSE);
-  }
-};
+      return res.status(200).json(FALLBACK_RESPONSE);
+    }
 
-module.exports = { handleChat };
+    const normalizedMessages = normalizeIncomingMessages(value);
+
+    // 3. Jalankan mode streaming (AI SDK UIMessage SSE) atau JSON
+    if (shouldStream) {
+      try {
+        await streamAgent({
+          res,
+          messages: normalizedMessages,
+          orderDraft: value.orderDraft,
+          memoryState: value.memoryState
+        });
+        return;
+      } catch (err) {
+        console.error('[AI Agent Stream Error]:', err.message);
+        if (!res.headersSent) {
+          return res.status(500).json({
+            status: 'error',
+            message: 'Gagal memproses streaming AI Agent'
+          });
+        }
+        return;
+      }
+    }
+
+    try {
+      const result = await runAgent({
+        messages: normalizedMessages,
+        orderDraft: value.orderDraft,
+        memoryState: value.memoryState
+      });
+
+      return res.status(200).json({
+        status: 'success',
+        is_fallback: false,
+        guardrail_rejected: result.guardrailRejected,
+        guardrail: result.guardrail,
+        data: {
+          reply: result.reply,
+          suggested_fabrics: result.suggestedFabrics,
+          sources: result.sources,
+          quote: result.quote,
+          order: result.order,
+          memory_state: result.memoryState,
+          tool_calls: result.toolCalls
+        }
+      });
+    } catch (err) {
+      console.error('[AI Agent Error - Mengaktifkan Fallback]:', err.message);
+      return res.status(200).json(FALLBACK_RESPONSE);
+    }
+  };
+}
+
+const handleChat = createChatHandler();
+
+module.exports = { handleChat, createChatHandler, FALLBACK_RESPONSE };

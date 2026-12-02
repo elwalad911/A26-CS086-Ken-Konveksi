@@ -6,7 +6,6 @@ const formatRupiah = (angka) => {
 };
 
 const calculateOrderEstimate = (req, res) => {
-  // 1. Validasi input dengan Joi
   const { error, value } = estimateSchema.validate(req.body, { abortEarly: false });
   if (error) {
     return res.status(400).json({
@@ -18,7 +17,6 @@ const calculateOrderEstimate = (req, res) => {
 
   const { customer_name, organization_name, product_slug, fabric_code, quantity, notes } = value;
 
-  // 2. Cari produk dan kain di data
   const product = seedData.products.find((p) => p.slug === product_slug);
   if (!product) {
     return res.status(404).json({
@@ -35,12 +33,10 @@ const calculateOrderEstimate = (req, res) => {
     });
   }
 
-  // 3. Tentukan tier diskon berdasarkan kuantitas
   const tier =
     seedData.pricing_tiers.find((t) => quantity >= t.min_qty && quantity <= t.max_qty) ||
     seedData.pricing_tiers[0];
 
-  // 4. Hitung harga deterministik (dibulatkan ke ribuan terdekat)
   const rawUnitPrice = (product.base_price + fabric.price_modifier) * (1 - tier.discount_percentage / 100);
   const unit_price_estimate = Math.round(rawUnitPrice / 1000) * 1000;
 
@@ -48,7 +44,6 @@ const calculateOrderEstimate = (req, res) => {
   const estimated_min = Math.round((totalEstimate * 0.97) / 50000) * 50000;
   const estimated_max = Math.round((totalEstimate * 1.03) / 50000) * 50000;
 
-  // 5. Susun format pesan WhatsApp sesuai §6.2 PRD
   const formatted_message = [
     'Halo KEN KONVEKSI, saya ingin berkonsultasi & mengajukan estimasi pesanan kustom dari Web Katalog:',
     '',

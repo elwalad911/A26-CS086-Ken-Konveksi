@@ -5,13 +5,17 @@
   "main": "index.js",
   "scripts": {
     "start": "node src/app.js",
-    "dev": "nodemon src/app.js"
+    "dev": "nodemon src/app.js",
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@ai-sdk/openai": "^4.0.123",
+    "@pinecone-database/pinecone": "^9.2.0",
+    "ai": "^7.0.181",
     "axios": "^1.21.1",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
@@ -19,6 +23,7 @@
     "joi": "^18.3.2"
   },
   "devDependencies": {
+    "jest": "^30.5.2",
     "nodemon": "^3.1.14"
   }
 }
