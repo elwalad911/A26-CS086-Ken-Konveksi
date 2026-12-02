@@ -13,7 +13,7 @@ app.use(
   })
 );
 
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 
 // Prefix API v1 sesuai PRD §7.2
 app.use('/api/v1', apiRoutes);
@@ -35,6 +35,10 @@ app.use((err, req, res, next) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`Server Backend KEN KONVEKSI berjalan di http://localhost:${PORT}/api/v1/health`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Server Backend KEN KONVEKSI berjalan di http://localhost:${PORT}/api/v1/health`);
+  });
+}
+
+module.exports = app;

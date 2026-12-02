@@ -26,11 +26,25 @@ const estimateSchema = Joi.object({
     'any.required': 'Request body JSON wajib dikirim'
   });
 
+const uiMessagePartSchema = Joi.object({
+  type: Joi.string().required()
+}).unknown(true);
+
+const chatMessageItemSchema = Joi.object({
+  id: Joi.string().optional(),
+  role: Joi.string().valid('user', 'assistant', 'system').required(),
+  parts: Joi.array().items(uiMessagePartSchema).min(1),
+  content: Joi.string().allow(''),
+  metadata: Joi.object().unknown(true).optional()
+})
+  .or('parts', 'content')
+  .unknown(true);
+
 const chatSchema = Joi.object({
-  message: Joi.string().trim().min(1).max(500).required().messages({
+  message: Joi.string().trim().min(1).max(2000).messages({
     'string.empty': 'Pesan tidak boleh kosong',
-    'string.max': 'Pesan maksimal 500 karakter',
-    'any.required': 'Pesan wajib diisi'
+    'string.min': 'Pesan tidak boleh kosong',
+    'string.max': 'Pesan maksimal 2000 karakter'
   }),
   history: Joi.array()
     .items(
@@ -39,12 +53,23 @@ const chatSchema = Joi.object({
         content: Joi.string().required()
       })
     )
-    .max(5)
-    .default([])
+    .max(20)
+    .default([]),
+  messages: Joi.array().items(chatMessageItemSchema).min(1).messages({
+    'array.min': 'Field `messages` harus berupa array yang tidak kosong'
+  }),
+  orderDraft: Joi.object().unknown(true).optional(),
+  memoryState: Joi.object().unknown(true).allow(null).optional(),
+  id: Joi.string().optional(),
+  trigger: Joi.string().optional(),
+  messageId: Joi.string().optional(),
+  stream: Joi.boolean().optional()
 })
+  .or('message', 'messages')
   .required()
   .messages({
-    'any.required': 'Request body JSON wajib dikirim'
+    'any.required': 'Request body JSON wajib dikirim',
+    'object.missing': 'Request harus menyertakan field `message` atau `messages`'
   });
 
 module.exports = { estimateSchema, chatSchema };
