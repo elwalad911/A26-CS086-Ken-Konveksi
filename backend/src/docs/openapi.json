@@ -99,7 +99,7 @@
             "name": "category",
             "in": "query",
             "required": false,
-            "description": "Filter kategori produk (case-insensitive). Nilai yang tersedia: `kemeja`, `jaket`, `seragam`.",
+            "description": "Filter kategori produk (case-insensitive). Kategori kanonik: `kaos`, `polo`, `kemeja`, `jaket`, `seragam`, `totebag`. Nilai slug produk dan alias lama (mis. `kemeja-pdl`, `outerwear`, `sportswear`) juga diterima.",
             "schema": {
               "type": "string",
               "example": "kemeja"
@@ -119,18 +119,47 @@
                   "data": [
                     {
                       "id": 1,
-                      "slug": "kemeja-pdl-instansi-drill",
-                      "name": "Kemeja PDL / Lapangan Instansi",
-                      "category": "kemeja",
-                      "description": "Kemeja kerja lapangan dengan jahitan rantai kuat, saku bobok/tempel, dan opsi bordir komputer.",
-                      "base_price": 135000,
-                      "min_order": 24,
-                      "image_url": "https://placehold.co/600x400?text=Kemeja+PDL+Ken+Konveksi",
+                      "slug": "kaos-oblong",
+                      "name": "Kaos Oblong / T-Shirt",
+                      "category": "kaos",
+                      "description": "Kaos standar distro dengan jahitan rantai pundak dan opsi sablon DTF/plastisol tahan cuci.",
+                      "base_price": 50000,
+                      "min_order": 12,
+                      "image_url": "https://placehold.co/600x400?text=Kaos+Oblong+Ken+Konveksi",
                       "recommended_fabrics": [
-                        "American Drill",
-                        "Nagata Drill"
+                        "Cotton Combed 30s",
+                        "Cotton Combed 24s",
+                        "Cotton Combed 20s",
+                        "Cotton Bamboo 30s"
                       ],
-                      "is_featured": true
+                      "is_featured": true,
+                      "moq": 12,
+                      "compatible_fabrics": [
+                        "combed-30s",
+                        "combed-24s",
+                        "combed-20s",
+                        "cotton-bamboo"
+                      ],
+                      "fabric_prices": {
+                        "combed-30s": 50000,
+                        "combed-24s": 55000,
+                        "combed-20s": 62000,
+                        "cotton-bamboo": 68000
+                      },
+                      "default_print_method": "sablon-dtf",
+                      "supports_long_sleeve": true,
+                      "supports_zipper": false,
+                      "estimated_days_min": 7,
+                      "estimated_days_max": 10,
+                      "highlights": [
+                        "Jahitan rantai pundak & overdeck 3 jarum rapi standar distro",
+                        "Pilihan kerah O-neck / V-neck dan rib leher anti-melar",
+                        "Cocok untuk kaos event, komunitas, merchandise, hingga brand clothing"
+                      ],
+                      "aliases": [
+                        "kaos-distro-combed-24s",
+                        "kaos"
+                      ]
                     }
                   ]
                 }
@@ -149,7 +178,7 @@
           "Katalog"
         ],
         "summary": "Detail produk berdasarkan slug",
-        "description": "Mencari produk berdasarkan `slug` persis (case-sensitive). Slug yang tersedia: `kemeja-pdl-instansi-drill`, `jaket-bomber-komunitas-taslan`, dan `kaos-distro-combed-24s`.",
+        "description": "Mencari produk berdasarkan `slug` persis (case-sensitive). Alias lama tetap diterima, misalnya `kemeja-pdl-instansi-drill` akan diarahkan ke `kemeja-pdl`. Daftar slug kanonik tersedia di `GET /api/v1/products`.",
         "operationId": "getProductBySlug",
         "parameters": [
           {
@@ -159,7 +188,7 @@
             "description": "Slug produk.",
             "schema": {
               "type": "string",
-              "example": "kemeja-pdl-instansi-drill"
+              "example": "kemeja-pdl"
             }
           }
         ],
@@ -174,19 +203,45 @@
                 "example": {
                   "status": "success",
                   "data": {
-                    "id": 1,
-                    "slug": "kemeja-pdl-instansi-drill",
-                    "name": "Kemeja PDL / Lapangan Instansi",
+                    "id": 4,
+                    "slug": "kemeja-pdl",
+                    "name": "Kemeja PDL / Lapangan",
                     "category": "kemeja",
                     "description": "Kemeja kerja lapangan dengan jahitan rantai kuat, saku bobok/tempel, dan opsi bordir komputer.",
-                    "base_price": 135000,
-                    "min_order": 24,
+                    "base_price": 125000,
+                    "min_order": 12,
                     "image_url": "https://placehold.co/600x400?text=Kemeja+PDL+Ken+Konveksi",
                     "recommended_fabrics": [
-                      "American Drill",
-                      "Nagata Drill"
+                      "Ripstop Kotak-Kotak",
+                      "Nagata / Japan Drill",
+                      "American Drill 1919"
                     ],
-                    "is_featured": true
+                    "is_featured": true,
+                    "moq": 12,
+                    "compatible_fabrics": [
+                      "ripstop",
+                      "nagata-drill",
+                      "american-drill"
+                    ],
+                    "fabric_prices": {
+                      "ripstop": 135000,
+                      "nagata-drill": 145000,
+                      "american-drill": 125000
+                    },
+                    "default_print_method": "bordir-standar",
+                    "supports_long_sleeve": true,
+                    "supports_zipper": false,
+                    "estimated_days_min": 14,
+                    "estimated_days_max": 18,
+                    "highlights": [
+                      "Dua saku dada bertutup + skoder bahu & tali penggulung lengan",
+                      "Ventilasi punggung (air flow) opsional untuk kerja lapangan",
+                      "Tahan gesekan & sobek untuk kegiatan outdoor, teknik, dan organisasi"
+                    ],
+                    "aliases": [
+                      "kemeja-pdl-instansi-drill",
+                      "kemeja-pdl-lapangan"
+                    ]
                   }
                 }
               }
@@ -233,28 +288,30 @@
                   "data": [
                     {
                       "id": 1,
-                      "code": "american-drill",
-                      "name": "American Drill",
+                      "code": "combed-30s",
+                      "name": "Cotton Combed 30s",
                       "category_suitability": [
-                        "kemeja",
-                        "celana",
-                        "seragam"
+                        "kaos"
                       ],
-                      "thickness": "Sedang - Tebal",
-                      "characteristics": "Kuat, tidak mudah kusut, serat diagonal rapi, cocok untuk PDL outdoor.",
-                      "price_modifier": 0
+                      "thickness": "Ringan (140–150 gsm)",
+                      "characteristics": "100% serat kapas murni, halus, ringan, adem, dan menyerap keringat dengan baik.",
+                      "price_modifier": 0,
+                      "gsm": "140–150 gsm",
+                      "best_for": "Kaos event, kaos distro, merchandise, dan pemakaian harian tropis."
                     },
                     {
                       "id": 2,
-                      "code": "nagata-drill",
-                      "name": "Nagata Drill",
+                      "code": "combed-24s",
+                      "name": "Cotton Combed 24s",
                       "category_suitability": [
-                        "kemeja",
-                        "seragam"
+                        "kaos",
+                        "polo"
                       ],
-                      "thickness": "Sedang",
-                      "characteristics": "Kadar katun lebih tinggi dibanding American Drill, lebih adem dan menyerap keringat.",
-                      "price_modifier": 10000
+                      "thickness": "Sedang (170–185 gsm)",
+                      "characteristics": "Ketebalan sedang (bestseller), tidak menerawang, tetap adem, dan jatuh rapi di badan.",
+                      "price_modifier": 0,
+                      "gsm": "170–185 gsm",
+                      "best_for": "Kaos komunitas, seragam kasual perusahaan, kaos brand premium."
                     }
                   ]
                 }
@@ -285,7 +342,7 @@
               "example": {
                 "customer_name": "Budi Santoso",
                 "organization_name": "Komunitas Sepeda Bali",
-                "product_slug": "kemeja-pdl-instansi-drill",
+                "product_slug": "kemeja-pdl",
                 "fabric_code": "american-drill",
                 "quantity": 24,
                 "notes": "Bordir logo di dada kiri, warna navy."
@@ -304,12 +361,57 @@
                 "example": {
                   "status": "success",
                   "data": {
-                    "unit_price_estimate": 131000,
-                    "estimated_min": 3050000,
-                    "estimated_max": 3250000,
-                    "estimated_work_days": "10-14 hari kerja",
-                    "formatted_message": "Halo KEN KONVEKSI, saya ingin berkonsultasi & mengajukan estimasi pesanan kustom dari Web Katalog:\n\n*Nama Pemesan:* Budi Santoso\n*Instansi/Brand:* Komunitas Sepeda Bali\n*Kategori Produk:* Kemeja PDL / Lapangan Instansi\n*Pilihan Bahan:* American Drill\n*Jumlah Pesanan:* 24 pcs\n*Detail Tambahan:* Bordir logo di dada kiri, warna navy.\n\n*Estimasi Biaya Indikatif:* Rp 3.050.000 - Rp 3.250.000\n*(Catatan: Harga final menunggu konfirmasi desain & detail produksi dari tim KEN KONVEKSI)*\n\nMohon informasi ketersediaan jadwal produksinya. Terima kasih!",
-                    "whatsapp_url": "https://wa.me/6281338220515?text=Halo%20KEN%20KONVEKSI"
+                    "unit_price_estimate": 133750,
+                    "unit_base_price": 125000,
+                    "estimated_min": 3210000,
+                    "estimated_max": 3210000,
+                    "estimated_total": 3210000,
+                    "estimated_work_days": "14-18 hari kerja",
+                    "formatted_message": "Halo KEN KONVEKSI, saya ingin berkonsultasi & mengajukan estimasi pesanan kustom dari Web Katalog:\n\n*Nama Pemesan:* Budi Santoso\n*Instansi/Brand:* Komunitas Sepeda Bali\n*Kategori Produk:* Kemeja PDL / Lapangan\n*Pilihan Bahan:* American Drill 1919\n*Jumlah Pesanan:* 24 pcs\n*Detail Tambahan:* Bordir logo di dada kiri, warna navy.\n\n*Estimasi Total:* Rp 3.210.000\n*Estimasi DP (50%):* Rp 1.605.000\n*Diskon Volume:* 5% (Rp 150.000)\n*Estimasi Pengerjaan:* 14-18 hari kerja\n*(Catatan: Harga final menunggu konfirmasi desain & detail produksi dari tim KEN KONVEKSI)*\n\nMohon informasi ketersediaan jadwal produksi. Terima kasih!",
+                    "whatsapp_url": "https://wa.me/6281338220515?text=Halo%20KEN%20KONVEKSI%2C%20saya%20ingin%20berkonsultasi%20%26%20mengajukan%20estimasi%20pesanan%20kustom%20dari%20Web%20Katalog%3A%0A%0A*Nama%20Pemesan%3A*%20Budi%20Santoso%0A*Instansi%2FBrand%3A*%20Komunitas%20Sepeda%20Bali%0A*Kategori%20Produk%3A*%20Kemeja%20PDL%20%2F%20Lapangan%0A*Pilihan%20Bahan%3A*%20American%20Drill%201919%0A*Jumlah%20Pesanan%3A*%2024%20pcs%0A*Detail%20Tambahan%3A*%20Bordir%20logo%20di%20dada%20kiri%2C%20warna%20navy.%0A%0A*Estimasi%20Total%3A*%20Rp%203.210.000%0A*Estimasi%20DP%20(50%25)%3A*%20Rp%201.605.000%0A*Diskon%20Volume%3A*%205%25%20(Rp%20150.000)%0A*Estimasi%20Pengerjaan%3A*%2014-18%20hari%20kerja%0A*(Catatan%3A%20Harga%20final%20menunggu%20konfirmasi%20desain%20%26%20detail%20produksi%20dari%20tim%20KEN%20KONVEKSI)*%0A%0AMohon%20informasi%20ketersediaan%20jadwal%20produksi.%20Terima%20kasih!",
+                    "quote": {
+                      "productId": "kemeja-pdl",
+                      "productName": "Kemeja PDL / Lapangan",
+                      "fabricId": "american-drill",
+                      "fabricName": "American Drill 1919",
+                      "printMethodId": "bordir-standar",
+                      "printMethodName": "Bordir Komputer Standar (1–2 Titik)",
+                      "quantity": 24,
+                      "moq": 12,
+                      "meetsMoq": true,
+                      "unitBasePrice": 125000,
+                      "subtotalBase": 3000000,
+                      "discountPercent": 5,
+                      "discountLabel": "Grosir Tier 1 (24–49 pcs, Diskon 5%)",
+                      "discountAmount": 150000,
+                      "printCostPerUnit": 15000,
+                      "printTotal": 360000,
+                      "extraDesignPoints": 0,
+                      "extraDesignCostPerPoint": 7500,
+                      "extraDesignTotal": 0,
+                      "longSleeve": false,
+                      "longSleeveCostPerUnit": 0,
+                      "longSleeveTotal": 0,
+                      "zipper": false,
+                      "zipperTotal": 0,
+                      "extraPocketOrReflector": false,
+                      "extraPocketTotal": 0,
+                      "jumboCounts": {
+                        "XXL": 0,
+                        "3XL": 0,
+                        "4XL": 0
+                      },
+                      "jumboSurchargeTotal": 0,
+                      "totalPrice": 3210000,
+                      "averageUnitPrice": 133750,
+                      "dpPercent": 50,
+                      "dpAmount": 1605000,
+                      "remainingAmount": 1605000,
+                      "estimatedDaysMin": 14,
+                      "estimatedDaysMax": 18,
+                      "sizeBreakdownSummary": "",
+                      "warnings": []
+                    }
                   }
                 }
               }
@@ -890,11 +992,11 @@
           },
           "slug": {
             "type": "string",
-            "example": "kemeja-pdl-instansi-drill"
+            "example": "kemeja-pdl"
           },
           "name": {
             "type": "string",
-            "example": "Kemeja PDL / Lapangan Instansi"
+            "example": "Kemeja PDL / Lapangan"
           },
           "category": {
             "type": "string",
@@ -906,11 +1008,11 @@
           },
           "base_price": {
             "type": "integer",
-            "example": 135000
+            "example": 125000
           },
           "min_order": {
             "type": "integer",
-            "example": 24
+            "example": 12
           },
           "image_url": {
             "type": "string",
@@ -923,8 +1025,9 @@
               "type": "string"
             },
             "example": [
-              "American Drill",
-              "Nagata Drill"
+              "Ripstop Kotak-Kotak",
+              "Nagata / Japan Drill",
+              "American Drill 1919"
             ]
           },
           "is_featured": {
@@ -947,7 +1050,7 @@
         "properties": {
           "id": {
             "type": "integer",
-            "example": 1
+            "example": 7
           },
           "code": {
             "type": "string",
@@ -955,7 +1058,7 @@
           },
           "name": {
             "type": "string",
-            "example": "American Drill"
+            "example": "American Drill 1919"
           },
           "category_suitability": {
             "type": "array",
@@ -964,17 +1067,17 @@
             },
             "example": [
               "kemeja",
-              "celana",
-              "seragam"
+              "seragam",
+              "totebag"
             ]
           },
           "thickness": {
             "type": "string",
-            "example": "Sedang - Tebal"
+            "example": "Tebal (220–240 gsm)"
           },
           "characteristics": {
             "type": "string",
-            "example": "Kuat, tidak mudah kusut, serat diagonal rapi, cocok untuk PDL outdoor."
+            "example": "Tenunan twill diagonal kuat, tidak mudah kusut, tekstur tegas & profesional."
           },
           "price_modifier": {
             "type": "integer",
@@ -1061,8 +1164,8 @@
           },
           "product_slug": {
             "type": "string",
-            "description": "Wajib. Harus salah satu slug dari `GET /api/v1/products`.",
-            "example": "kemeja-pdl-instansi-drill"
+            "description": "Wajib. Harus salah satu slug dari `GET /api/v1/products` (contoh: `kemeja-pdl`). Alias lama tetap diterima.",
+            "example": "kemeja-pdl"
           },
           "fabric_code": {
             "type": "string",
@@ -1100,42 +1203,58 @@
             "type": "object",
             "required": [
               "unit_price_estimate",
+              "unit_base_price",
               "estimated_min",
               "estimated_max",
+              "estimated_total",
               "estimated_work_days",
               "formatted_message",
-              "whatsapp_url"
+              "whatsapp_url",
+              "quote"
             ],
             "properties": {
               "unit_price_estimate": {
                 "type": "integer",
-                "description": "Harga satuan indikatif, dibulatkan ke ribuan terdekat.",
-                "example": 131000
+                "description": "Harga satuan rata-rata (total dibagi jumlah pesanan), dibulatkan.",
+                "example": 133750
               },
               "estimated_min": {
                 "type": "integer",
-                "description": "Batas bawah estimasi total (dibulatkan ke kelipatan 50.000).",
-                "example": 3050000
+                "description": "Sama dengan `estimated_total`; dipertahankan untuk kompatibilitas frontend lama.",
+                "example": 3210000
               },
               "estimated_max": {
                 "type": "integer",
-                "description": "Batas atas estimasi total (dibulatkan ke kelipatan 50.000).",
-                "example": 3250000
+                "description": "Sama dengan `estimated_total`; dipertahankan untuk kompatibilitas frontend lama.",
+                "example": 3210000
               },
               "estimated_work_days": {
                 "type": "string",
-                "example": "10-14 hari kerja"
+                "example": "14-18 hari kerja"
               },
               "formatted_message": {
                 "type": "string",
                 "description": "Pesan siap kirim ke WhatsApp Owner.",
-                "example": "Halo KEN KONVEKSI, saya ingin berkonsultasi & mengajukan estimasi pesanan kustom dari Web Katalog: ..."
+                "example": "Halo KEN KONVEKSI, saya ingin berkonsultasi & mengajukan estimasi pesanan kustom dari Web Katalog:\n\n*Nama Pemesan:* Budi Santoso\n*Instansi/Brand:* Komunitas Sepeda Bali\n*Kategori Produk:* Kemeja PDL / Lapangan\n*Pilihan Bahan:* American Drill 1919\n*Jumlah Pesanan:* 24 pcs\n*Detail Tambahan:* Bordir logo di dada kiri, warna navy.\n\n*Estimasi Total:* Rp 3.210.000\n*Estimasi DP (50%):* Rp 1.605.000\n*Diskon Volume:* 5% (Rp 150.000)\n*Estimasi Pengerjaan:* 14-18 hari kerja\n*(Catatan: Harga final menunggu konfirmasi desain & detail produksi dari tim KEN KONVEKSI)*\n\nMohon informasi ketersediaan jadwal produksi. Terima kasih!"
               },
               "whatsapp_url": {
                 "type": "string",
                 "format": "uri",
                 "description": "Deep link WhatsApp dengan pesan ter-encode.",
-                "example": "https://wa.me/6281338220515?text=Halo%20KEN%20KONVEKSI"
+                "example": "https://wa.me/6281338220515?text=Halo%20KEN%20KONVEKSI%2C%20saya%20ingin%20berkonsultasi%20%26%20mengajukan%20estimasi%20pesanan%20kustom%20dari%20Web%20Katalog%3A%0A%0A*Nama%20Pemesan%3A*%20Budi%20Santoso%0A*Instansi%2FBrand%3A*%20Komunitas%20Sepeda%20Bali%0A*Kategori%20Produk%3A*%20Kemeja%20PDL%20%2F%20Lapangan%0A*Pilihan%20Bahan%3A*%20American%20Drill%201919%0A*Jumlah%20Pesanan%3A*%2024%20pcs%0A*Detail%20Tambahan%3A*%20Bordir%20logo%20di%20dada%20kiri%2C%20warna%20navy.%0A%0A*Estimasi%20Total%3A*%20Rp%203.210.000%0A*Estimasi%20DP%20(50%25)%3A*%20Rp%201.605.000%0A*Diskon%20Volume%3A*%205%25%20(Rp%20150.000)%0A*Estimasi%20Pengerjaan%3A*%2014-18%20hari%20kerja%0A*(Catatan%3A%20Harga%20final%20menunggu%20konfirmasi%20desain%20%26%20detail%20produksi%20dari%20tim%20KEN%20KONVEKSI)*%0A%0AMohon%20informasi%20ketersediaan%20jadwal%20produksi.%20Terima%20kasih!"
+              },
+              "unit_base_price": {
+                "type": "integer",
+                "description": "Harga dasar per pcs sebelum diskon dan biaya cetak.",
+                "example": 125000
+              },
+              "estimated_total": {
+                "type": "integer",
+                "description": "Total estimasi final dari `pricingService` (sama dengan AI tool).",
+                "example": 3210000
+              },
+              "quote": {
+                "$ref": "#/components/schemas/Quote"
               }
             }
           }
@@ -1334,7 +1453,7 @@
           },
           "fabricName": {
             "type": "string",
-            "example": "American Drill"
+            "example": "American Drill 1919"
           },
           "quantity": {
             "type": "integer",
@@ -1406,6 +1525,22 @@
               "type": "string"
             },
             "example": []
+          },
+          "discountLabel": {
+            "type": "string",
+            "example": "Grosir Tier 1 (24–49 pcs, Diskon 5%)"
+          },
+          "printMethodId": {
+            "type": "string",
+            "example": "bordir-standar"
+          },
+          "printMethodName": {
+            "type": "string",
+            "example": "Bordir Komputer Standar (1–2 Titik)"
+          },
+          "printCostPerUnit": {
+            "type": "integer",
+            "example": 15000
           }
         }
       },

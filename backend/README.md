@@ -76,6 +76,11 @@ http://localhost:5000/api/docs
 | `DATABASE_POOL_MAX` | Tidak | `5` | Maksimum koneksi pool. |
 | `DATABASE_CONNECT_TIMEOUT_MS` | Tidak | `5000` | Timeout koneksi database. |
 | `CHAT_HISTORY_FILE` | Tidak | `src/data/chat_history.json` | Lokasi file fallback chat history. |
+| `READINESS_TIMEOUT_MS` | Tidak | `2000` | Timeout readiness check database (ms). |
+| `RATE_LIMIT_WINDOW_MS` | Tidak | `900000` | Jendela rate limit (ms), default 15 menit. |
+| `RATE_LIMIT_MAX` | Tidak | `100` | Maks request global per IP per jendela. |
+| `CHAT_RATE_LIMIT_MAX` | Tidak | `20` | Maks request `POST /chat` per IP per jendela. |
+| `ENABLE_RATE_LIMIT_IN_TESTS` | Tidak | `false` | Aktifkan limiter saat `NODE_ENV=test`. |
 
 > Jangan commit file `.env`. Gunakan `.env.example` sebagai referensi.
 
@@ -87,7 +92,7 @@ http://localhost:5000/api/docs
 | --- | --- | --- |
 | `GET` | `/api/v1/health` | Liveness ringan: status server, versi, uptime, dan status konfigurasi layanan. |
 | `GET` | `/api/v1/health/ready` | Readiness: cek koneksi database (`SELECT 1`, timeout 2 detik). `503` bila gagal. |
-| `GET` | `/api/v1/products` | Daftar produk dari katalog kanonik. Filter `?category=` case-insensitive (kategori, slug, atau alias). |
+| `GET` | `/api/v1/products` | Daftar produk dari katalog kanonik. Filter `?category=` case-insensitive: `kaos`, `polo`, `kemeja`, `jaket`, `seragam`, `totebag` (slug/alias juga diterima). |
 | `GET` | `/api/v1/products/:slug` | Detail produk. `404` bila slug tidak ada. |
 | `GET` | `/api/v1/fabrics` | Daftar bahan kain dan `price_modifier`. |
 | `POST` | `/api/v1/orders/estimate` | Estimasi harga + rincian `quote` + pesan & URL WhatsApp. |
@@ -128,7 +133,200 @@ Mode response chat ditentukan dengan prioritas: `stream` di body → query `?str
 
 ---
 
-## 5. AI Consultant & RAG
+## 5. Integrasi Frontend (Axios)
+
+Bagian ini adalah kontrak ringkas untuk tim frontend. Sumber kebenaran tetap `GET /api/docs` (Swagger UI) dan `GET /api/docs.json` (OpenAPI 3.0).
+
+### Base URL, dokumentasi, dan CORS
+
+| Environment | Base URL |
+| --- | --- |
+| Lokal | `http://localhost:5000/api/v1` |
+| Produksi | `https://<domain-backend>/api/v1` |
+
+- Dokumentasi interaktif: `http://localhost:5000/api/docs`
+- Spesifikasi OpenAPI mentah: `http://localhost:5000/api/docs.json`
+- Origin frontend **wajib** terdaftar di `FRONTEND_URL` (pisahkan dengan koma bila lebih dari satu). Backend memakai `credentials: true`, sehingga wildcard `*` tidak dipakai.
+- Rate limit: **100 request / 15 menit / IP** untuk semua endpoint dan **20 request / 15 menit / IP** untuk `POST /chat`. Response `429` berbody `{ "status": "error", "message": "..." }`.
+
+### Ringkasan endpoint
+
+| Method | Endpoint | Request utama | Response utama |
+| --- | --- | --- | --- |
+| `GET` | `/health` | — | `200` `{ status, service, version, environment, uptime_seconds, services }` |
+| `GET` | `/health/ready` | — | `200` `{ status: "success", checks.database }` atau `503` bila database gagal |
+| `GET` | `/products` | `?category=kaos\|polo\|kemeja\|jaket\|seragam\|totebag` (opsional) | `200` `{ status, data: Product[] }` |
+| `GET` | `/products/:slug` | Path `slug` (mis. `kemeja-pdl`) | `200` `{ status, data: Product }` / `404` |
+| `GET` | `/fabrics` | — | `200` `{ status, data: Fabric[] }` |
+| `POST` | `/orders/estimate` | `{ customer_name, organization_name?, product_slug, fabric_code, quantity, notes? }` | `200` `{ status, data: { quote, formatted_message, whatsapp_url, estimated_total, ... } }` |
+| `POST` | `/chat` | `{ message }` atau `{ messages }` + `session_id?`, `stream?`, `orderDraft?`, `memoryState?` | JSON `{ status, is_fallback, data: { reply, sources, quote, order, memory_state, tool_calls } }` atau stream `text/event-stream` |
+
+Field penting:
+- `Product`: `id`, `slug`, `name`, `category`, `description`, `base_price`, `min_order`, `image_url`, `recommended_fabrics`, `is_featured`.
+- `Fabric`: `id`, `code`, `name`, `category_suitability`, `thickness`, `characteristics`, `price_modifier`.
+- `quote`: `unitBasePrice`, `discountPercent`, `discountAmount`, `printTotal`, `totalPrice`, `averageUnitPrice`, `dpAmount`, `remainingAmount`, `estimatedDaysMin`, `estimatedDaysMax`, `warnings`.
+- `formatted_message` dan `whatsapp_url` sudah siap dipakai untuk tombol "Pesan via WhatsApp".
+
+### Contoh Axios client
+
+```js
+// src/lib/api.js
+import axios from 'axios';
+
+export const api = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1',
+  timeout: 15000,
+  headers: { 'Content-Type': 'application/json' }
+});
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error.response?.status;
+    const payload = error.response?.data;
+    const message =
+      payload?.errors?.[0] ||
+      payload?.message ||
+      (status === 429
+        ? 'Terlalu banyak permintaan. Coba lagi beberapa saat.'
+        : 'Gagal menghubungi server. Periksa koneksi Anda.');
+
+    return Promise.reject(Object.assign(new Error(message), { status, payload }));
+  }
+);
+```
+
+### Katalog
+
+```js
+const { data } = await api.get('/products', { params: { category: 'kemeja' } });
+// data.data -> array produk (kaos, polo, kemeja, jaket, seragam, totebag)
+
+const detail = await api.get('/products/kemeja-pdl');
+const fabrics = await api.get('/fabrics');
+```
+
+### Estimasi pesanan + WhatsApp
+
+```js
+const { data } = await api.post('/orders/estimate', {
+  customer_name: 'Budi Santoso',
+  organization_name: 'Komunitas Sepeda Bali',
+  product_slug: 'kemeja-pdl',
+  fabric_code: 'american-drill',
+  quantity: 24,
+  notes: 'Bordir logo di dada kiri.'
+});
+
+const { quote, formatted_message, whatsapp_url, estimated_total } = data.data;
+// Tampilkan total + rincian diskon, lalu tombol WhatsApp memakai whatsapp_url.
+```
+
+### Chat mode JSON + `session_id`
+
+```js
+const SESSION_KEY = 'ken-chat-session';
+
+function getSessionId() {
+  let id = localStorage.getItem(SESSION_KEY);
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem(SESSION_KEY, id);
+  }
+  return id;
+}
+
+const { data } = await api.post('/chat', {
+  message: 'Rekomendasi bahan kemeja PDL outdoor?',
+  session_id: getSessionId(),
+  stream: false
+});
+
+if (data.is_fallback) {
+  // AI belum aktif / antrean tinggi: tampilkan data.data.reply sebagai panduan.
+} else {
+  const { reply, sources, quote, order, memory_state } = data.data;
+  // Simpan memory_state di state dan kirim lagi sebagai `memoryState` pada request berikutnya.
+}
+```
+
+Catatan:
+- `session_id` dikirim di body; bila kosong server memakai `id`/`messageId`/header `x-session-id`, lalu membuat UUID. Simpan di `localStorage` agar riwayat satu percakapan tetap konsisten.
+- `is_fallback: true` tetap `200`, bukan error. `guardrail_rejected: true` juga `200` (topik di luar konveksi).
+
+### Chat streaming (SSE)
+
+Axios di browser tidak ideal untuk membaca stream. Gunakan `fetch` atau `@ai-sdk/react` (`useChat`).
+
+```js
+const response = await fetch(`${API_BASE}/chat`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    messages: [
+      {
+        id: crypto.randomUUID(),
+        role: 'user',
+        parts: [{ type: 'text', text: 'Bahan untuk jaket outdoor?' }]
+      }
+    ],
+    stream: true
+  })
+});
+
+if (!response.ok) {
+  // 500 pada mode streaming = OPENAI_API_KEY belum dikonfigurasi.
+  throw new Error('Streaming chat gagal');
+}
+
+const reader = response.body.getReader();
+const decoder = new TextDecoder();
+let buffer = '';
+
+while (true) {
+  const { value, done } = await reader.read();
+  if (done) break;
+
+  buffer += decoder.decode(value, { stream: true });
+  const lines = buffer.split('\n');
+  buffer = lines.pop() ?? '';
+
+  for (const line of lines) {
+    if (!line.startsWith('data:')) continue;
+
+    const payload = line.slice(5).trim();
+    if (!payload || payload === '[DONE]') continue;
+
+    const event = JSON.parse(payload);
+    if (event.type === 'text-delta') appendToUi(event.delta);
+  }
+}
+```
+
+Event penting: `start`, `data-memory`, `text-start`, `text-delta`, `text-end`, `finish`. Guardrail rejection dikirim sebagai teks biasa dengan metadata guardrail.
+
+### Penanganan error & fallback
+
+| Status | Arti | Tindakan UI |
+| --- | --- | --- |
+| `400` | Validasi Joi gagal (`errors[]`) | Tampilkan pesan per field. |
+| `404` | Produk/bahan tidak ditemukan | Muat ulang katalog. |
+| `429` | Rate limit | Tampilkan countdown dan nonaktifkan tombol kirim sementara. |
+| `500` | Error server / streaming tanpa API key | Tampilkan fallback dan tombol WhatsApp. |
+| Network error | Backend mati atau CORS | Tampilkan pesan koneksi; cek `FRONTEND_URL`. |
+
+### Checklist integrasi frontend
+
+- [ ] Set `VITE_API_BASE_URL` ke base URL backend.
+- [ ] Daftarkan origin dev dan produksi di `FRONTEND_URL`.
+- [ ] Simpan `session_id` per percakapan di `localStorage`.
+- [ ] Tangani `is_fallback`, `guardrail_rejected`, `429`, dan `400.errors`.
+- [ ] Gunakan `fetch`/AI SDK untuk streaming, bukan Axios.
+- [ ] Tampilkan `formatted_message`/`whatsapp_url` dari estimasi agar pesanan langsung terisi.
+
+---
+
+## 6. AI Consultant & RAG
 
 ### Knowledge base
 
@@ -151,7 +349,7 @@ Namespace default adalah `rag-docs` dan dapat diubah lewat `PINECONE_NAMESPACE`.
 
 ---
 
-## 6. Database (Opsional)
+## 7. Database (Opsional)
 
 Backend mendukung PostgreSQL dengan **graceful fallback** ke katalog kanonik & JSON lokal.
 
@@ -190,7 +388,7 @@ File `chat_history.json` di-ignore oleh Git karena dapat berisi data pelanggan.
 
 ---
 
-## 7. Testing
+## 8. Testing
 
 ```bash
 npm test
@@ -202,7 +400,7 @@ Cakupan saat ini: guardrail, memory, AI tools, agent runner, endpoint chat, doku
 
 ---
 
-## 8. Deployment
+## 9. Deployment
 
 ### Render
 
@@ -227,7 +425,7 @@ Image memakai `node:22-alpine`, hanya dependensi produksi (`npm ci --omit=dev`),
 
 ---
 
-## 9. Troubleshooting
+## 10. Troubleshooting
 
 | Gejala | Penyebab & solusi |
 | --- | --- |
@@ -239,7 +437,7 @@ Image memakai `node:22-alpine`, hanya dependensi produksi (`npm ci --omit=dev`),
 
 ---
 
-## 10. Struktur Singkat
+## 11. Struktur Singkat
 
 ```text
 backend/
