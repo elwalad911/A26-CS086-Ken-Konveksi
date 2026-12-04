@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Inisialisasi schema PostgreSQL dan seed katalog dari seedData.json.
+ * Inisialisasi schema PostgreSQL dan seed katalog dari katalog kanonik
+ * (`src/data/catalog.js`).
  *
  * Pemakaian:
  *   npm run db:init
@@ -11,7 +12,10 @@
 
 const path = require('node:path');
 
-require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+require('dotenv').config({
+  path: path.join(__dirname, '..', '.env'),
+  quiet: true
+});
 
 const {
   isDatabaseConfigured,
@@ -19,10 +23,14 @@ const {
   closeDatabase
 } = require('../src/services/database/postgres');
 const { getSchemaSql } = require('../src/services/database/schema');
-const seedData = require('../src/data/seedData.json');
+const {
+  PRODUCTS,
+  FABRICS,
+  PRICING_TIERS
+} = require('../src/data/catalog');
 
 async function seedProducts() {
-  for (const product of seedData.products) {
+  for (const product of PRODUCTS) {
     await query(
       `INSERT INTO products
          (id, slug, name, category, description, base_price, min_order,
@@ -56,7 +64,7 @@ async function seedProducts() {
 }
 
 async function seedFabrics() {
-  for (const fabric of seedData.fabrics) {
+  for (const fabric of FABRICS) {
     await query(
       `INSERT INTO fabrics
          (id, code, name, category_suitability, thickness, characteristics,
@@ -84,7 +92,7 @@ async function seedFabrics() {
 }
 
 async function seedPricingTiers() {
-  for (const tier of seedData.pricing_tiers) {
+  for (const tier of PRICING_TIERS) {
     await query(
       `INSERT INTO pricing_tiers
          (min_qty, max_qty, discount_percentage, estimated_days)
@@ -113,13 +121,13 @@ async function main() {
   console.log('Membuat schema PostgreSQL (jika belum ada)...');
   await query(getSchemaSql());
 
-  console.log(`Seeding ${seedData.products.length} produk...`);
+  console.log(`Seeding ${PRODUCTS.length} produk...`);
   await seedProducts();
 
-  console.log(`Seeding ${seedData.fabrics.length} bahan kain...`);
+  console.log(`Seeding ${FABRICS.length} bahan kain...`);
   await seedFabrics();
 
-  console.log(`Seeding ${seedData.pricing_tiers.length} pricing tier...`);
+  console.log(`Seeding ${PRICING_TIERS.length} pricing tier...`);
   await seedPricingTiers();
 
   const { rows } = await query(

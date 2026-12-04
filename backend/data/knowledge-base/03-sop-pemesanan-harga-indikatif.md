@@ -10,25 +10,27 @@ tags: sop, moq, lead time, dp, whatsapp, harga indikatif, diskon
 
 ## Minimum Order Quantity (MOQ)
 
-- **MOQ standar: 24 pcs per desain.**
-- Pesanan **1-23 pcs tetap dapat dilayani**, tetapi **tanpa diskon volume** dan dapat dikenakan biaya setup sablon/pola sesuai konfirmasi Owner.
+- **MOQ bervariasi per produk:** umumnya **12 pcs per desain**, Jas Almamater/Wearpack **20 pcs**, dan Totebag **24 pcs**.
+- Pesanan di bawah MOQ tetap dapat dilayani, tetapi **tanpa diskon volume** dan dapat dikenakan biaya setup sablon/pola sesuai konfirmasi Owner.
 - Ukuran dan warna boleh dicampur dalam satu desain selama masih dalam satu spesifikasi produksi.
 
 ## Diskon kuantitas dan estimasi lead time
 
 | Kuantitas | Diskon volume | Estimasi lead time |
 |---|---|---|
-| 1-23 pcs | Tidak ada diskon volume | 7-10 hari kerja |
-| 24-49 pcs | Diskon volume tier 1 | 10-14 hari kerja |
-| 50-99 pcs | Diskon volume tier 2 | 10-14 hari kerja |
-| 100 pcs ke atas | Diskon volume tier 3 | 14-21 hari kerja |
+| 1-11 pcs | 0% (di bawah MOQ) | 7-10 hari kerja |
+| 12-23 pcs | 0% | 7-10 hari kerja |
+| 24-49 pcs | 5% | 10-14 hari kerja |
+| 50-99 pcs | 10% | 10-14 hari kerja |
+| 100-249 pcs | 15% | 14-21 hari kerja |
+| 250 pcs ke atas | 20% | 14-21 hari kerja |
 
 Catatan:
 
 - Lead time dihitung setelah **DP diterima** dan **desain disetujui**.
 - Pesanan desain kompleks, tambahan sablon/bordir, atau antrean produksi dapat menambah waktu.
 - Diskon dihitung dari harga dasar produk + penyesuaian bahan, sebelum biaya sablon/bordir tambahan.
-- Besaran persentase diskon dihitung otomatis oleh **Form Simulasi Pesanan** dan dapat berbeda antar produk. Jangan menyebut angka persentase pasti tanpa konfirmasi Owner.
+- Angka diskon di atas adalah aturan resmi katalog kanonik dan dihitung otomatis oleh **Form Simulasi Pesanan** serta tool `calculateKonveksiQuote`. Sampaikan tetap sebagai estimasi indikatif sampai Owner mengonfirmasi.
 
 ## Alur pemesanan
 

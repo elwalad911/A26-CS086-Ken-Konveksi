@@ -1,37 +1,56 @@
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
+
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
+const compression = require('compression');
 const apiRoutes = require('./routes/apiRoutes');
 const { setupSwaggerDocs } = require('./docs/swagger');
+const {
+  parseOriginList,
+  resolveAllowedOrigins,
+  isOriginAllowed
+} = require('./config/cors');
+const { globalLimiter } = require('./middleware/rateLimit');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Konfigurasi CORS
-// FRONTEND_URL mendukung lebih dari satu origin, dipisahkan koma.
-// Contoh: https://ken-konveksi.vercel.app,https://ken-konveksi.netlify.app
-const defaultOrigins = [
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  'http://localhost:4173',
-  'http://127.0.0.1:4173'
-];
+// Render/Heroku menaruh reverse proxy di depan aplikasi.
+app.set('trust proxy', 1);
 
-const configuredOrigins = (process.env.FRONTEND_URL || '')
-  .split(',')
-  .map((value) => value.trim())
-  .filter(Boolean);
+const configuredOrigins = parseOriginList(process.env.FRONTEND_URL);
+const allowedOrigins = resolveAllowedOrigins(process.env.FRONTEND_URL);
 
-const allowedOrigins = Array.from(
-  new Set([...configuredOrigins, ...defaultOrigins])
+if (configuredOrigins.includes('*')) {
+  console.warn(
+    '[CORS] Wildcard "*" diabaikan karena credentials=true. Set FRONTEND_URL ke origin eksplisit.'
+  );
+}
+
+// Helmet dengan CSP yang tetap mengizinkan Swagger UI (inline script/style).
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:', 'https:'],
+        connectSrc: ["'self'"],
+        fontSrc: ["'self'", 'data:'],
+        objectSrc: ["'none'"],
+        frameAncestors: ["'none'"]
+      }
+    }
+  })
 );
-const allowAllOrigins = allowedOrigins.includes('*');
+app.use(compression());
 
 app.use(
   cors({
     origin(origin, callback) {
-      // Request tanpa Origin (server-to-server, curl, same-origin) selalu diizinkan.
-      if (!origin || allowAllOrigins || allowedOrigins.includes(origin)) {
+      if (isOriginAllowed(origin, allowedOrigins)) {
         return callback(null, true);
       }
 
@@ -44,8 +63,8 @@ app.use(
 
 app.use(express.json({ limit: '2mb' }));
 
-// Prefix API v1 sesuai PRD §7.2
-app.use('/api/v1', apiRoutes);
+// Prefix API v1 sesuai PRD §7.2 + rate limit global.
+app.use('/api/v1', globalLimiter, apiRoutes);
 
 // Dokumentasi interaktif (Swagger UI) + OpenAPI JSON.
 // Dipasang sebelum handler 404 agar route tidak terblokir.
@@ -70,7 +89,9 @@ app.use((err, req, res, next) => {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`Server Backend KEN KONVEKSI berjalan di http://localhost:${PORT}/api/v1/health`);
+    console.log(
+      `Server Backend KEN KONVEKSI berjalan di http://localhost:${PORT}/api/v1/health`
+    );
   });
 }
 

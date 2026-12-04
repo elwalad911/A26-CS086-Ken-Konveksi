@@ -1,23 +1,24 @@
 # KEN KONVEKSI — Backend API
 
-Backend Express untuk katalog konveksi, simulasi estimasi pesanan, dan AI Consultant berbasis RAG (OpenAI + Pinecone). Backend ini dipakai oleh frontend React/Vite melalui Axios.
+Backend Express untuk katalog konveksi, simulasi estimasi pesanan, dan AI Consultant berbasis RAG (OpenAI + Pinecone). Backend ini dipakai oleh frontend React/Vite.
 
 - Base path API: `/api/v1`
 - Dokumentasi interaktif: `GET /api/docs`
 - Spesifikasi OpenAPI 3.0: `GET /api/docs.json`
-- Health check: `GET /api/v1/health`
+- Health check (liveness): `GET /api/v1/health`
+- Readiness check (database): `GET /api/v1/health/ready`
 
 ---
 
 ## 1. Prasyarat
 
-- Node.js 20+
+- Node.js 22+ (LTS)
 - npm 10+
 - (Opsional) PostgreSQL 14+ untuk mode database persisten
 - (Opsional) OpenAI API key untuk AI Consultant
 - (Opsional) Pinecone index untuk RAG
 
-Backend tetap bisa berjalan **tanpa OpenAI, Pinecone, maupun PostgreSQL**. Katalog memakai `src/data/seedData.json` dan chat memakai graceful fallback.
+Backend tetap bisa berjalan **tanpa OpenAI, Pinecone, maupun PostgreSQL**. Katalog memakai katalog kanonik `src/data/catalog.js` dan chat memakai graceful fallback.
 
 ---
 
@@ -84,11 +85,12 @@ http://localhost:5000/api/docs
 
 | Method | Path | Keterangan |
 | --- | --- | --- |
-| `GET` | `/api/v1/health` | Status server, versi, uptime, dan status konfigurasi layanan. |
-| `GET` | `/api/v1/products` | Daftar produk. Filter `?category=` case-insensitive. |
+| `GET` | `/api/v1/health` | Liveness ringan: status server, versi, uptime, dan status konfigurasi layanan. |
+| `GET` | `/api/v1/health/ready` | Readiness: cek koneksi database (`SELECT 1`, timeout 2 detik). `503` bila gagal. |
+| `GET` | `/api/v1/products` | Daftar produk dari katalog kanonik. Filter `?category=` case-insensitive (kategori, slug, atau alias). |
 | `GET` | `/api/v1/products/:slug` | Detail produk. `404` bila slug tidak ada. |
 | `GET` | `/api/v1/fabrics` | Daftar bahan kain dan `price_modifier`. |
-| `POST` | `/api/v1/orders/estimate` | Estimasi harga + pesan & URL WhatsApp. |
+| `POST` | `/api/v1/orders/estimate` | Estimasi harga + rincian `quote` + pesan & URL WhatsApp. |
 | `POST` | `/api/v1/chat` | AI Consultant: JSON atau streaming SSE. |
 | `GET` | `/api/docs` | Swagger UI interaktif. |
 | `GET` | `/api/docs.json` | Dokumen OpenAPI 3.0 mentah. |
@@ -103,7 +105,7 @@ curl -X POST http://localhost:5000/api/v1/orders/estimate \
   -d '{
     "customer_name": "Budi Santoso",
     "organization_name": "Komunitas Sepeda Bali",
-    "product_slug": "kemeja-pdl-instansi-drill",
+    "product_slug": "kemeja-pdl",
     "fabric_code": "american-drill",
     "quantity": 24,
     "notes": "Bordir logo di dada kiri."
@@ -151,9 +153,9 @@ Namespace default adalah `rag-docs` dan dapat diubah lewat `PINECONE_NAMESPACE`.
 
 ## 6. Database (Opsional)
 
-Backend mendukung PostgreSQL dengan **graceful fallback** ke JSON lokal.
+Backend mendukung PostgreSQL dengan **graceful fallback** ke katalog kanonik & JSON lokal.
 
-- `DATABASE_URL` kosong atau koneksi gagal → katalog memakai `src/data/seedData.json`.
+- `DATABASE_URL` kosong atau koneksi gagal → katalog memakai `src/data/catalog.js` (single source of truth).
 - Chat history → PostgreSQL `chat_history` bila tersedia, atau `src/data/chat_history.json`.
 - Kegagalan penyimpanan chat tidak pernah memutus response chatbot.
 
@@ -164,7 +166,7 @@ Backend mendukung PostgreSQL dengan **graceful fallback** ke JSON lokal.
 npm run db:init
 ```
 
-Perintah ini membuat tabel (`products`, `fabrics`, `pricing_tiers`, `chat_history`), index, lalu melakukan upsert data katalog dari `seedData.json`. Aman dijalankan berulang.
+Perintah ini membuat tabel (`products`, `fabrics`, `pricing_tiers`, `chat_history`), index, lalu melakukan upsert data katalog dari `src/data/catalog.js`. Aman dijalankan berulang.
 
 Schema manual tersedia di `db/schema.sql`.
 
@@ -196,7 +198,7 @@ npm test
 
 Test berjalan dengan `NODE_ENV=test`. Persistensi chat dilewati secara default saat test; test persistensi memakai file sementara eksplisit agar tidak mengotori data lokal.
 
-Cakupan saat ini: guardrail, memory, AI tools, agent runner, endpoint chat, dokumentasi OpenAPI, fallback katalog, estimasi pesanan, dan persistensi chat history.
+Cakupan saat ini: guardrail, memory, AI tools, agent runner, endpoint chat, dokumentasi OpenAPI, parity route vs OpenAPI, fallback katalog, filter kategori, parity harga endpoint vs AI tool (24/50/100 pcs), readiness database, CORS, rate limit, dan persistensi chat history.
 
 ---
 
@@ -207,9 +209,10 @@ Cakupan saat ini: guardrail, memory, AI tools, agent runner, endpoint chat, doku
 Blueprint tersedia di `../render.yaml`:
 
 - Root directory: `backend`
-- Build: `npm install`
+- Build: `npm ci`
 - Start: `npm start`
-- Health check: `/api/v1/health`
+- Node: `22` (via `NODE_VERSION`)
+- Health check: `/api/v1/health/ready`
 
 Isi environment variable sensitif (`FRONTEND_URL`, `OPENAI_API_KEY`, `PINECONE_*`, `DATABASE_URL`) melalui dashboard Render.
 
@@ -220,7 +223,7 @@ docker build -t ken-konveksi-backend .
 docker run -p 5000:5000 --env-file .env ken-konveksi-backend
 ```
 
-Image memakai `node:20-alpine`, hanya dependensi produksi, dan memiliki `HEALTHCHECK` ke `/api/v1/health`.
+Image memakai `node:22-alpine`, hanya dependensi produksi (`npm ci --omit=dev`), berjalan sebagai user non-root (`node`), dan memiliki `HEALTHCHECK` ke `/api/v1/health`.
 
 ---
 
@@ -231,7 +234,7 @@ Image memakai `node:20-alpine`, hanya dependensi produksi, dan memiliki `HEALTHC
 | `OPENAI_API_KEY belum dikonfigurasi` | Isi `OPENAI_API_KEY` di `.env`, atau gunakan mode JSON untuk fallback. |
 | Ingest gagal preflight | Pastikan `OPENAI_API_KEY`, `PINECONE_API_KEY`, dan `PINECONE_INDEX` terisi. |
 | CORS ditolak | Tambahkan origin frontend ke `FRONTEND_URL` (pisahkan koma). |
-| Data katalog tidak berubah | Tanpa `DATABASE_URL`, data dibaca dari `seedData.json`. Dengan DB, jalankan `npm run db:init` setelah mengubah seed. |
+| Data katalog tidak berubah | Tanpa `DATABASE_URL`, data dibaca dari `src/data/catalog.js`. Dengan DB, jalankan `npm run db:init` setelah mengubah katalog kanonik. |
 | Chat history tidak tersimpan | Pastikan folder dapat ditulis, atau isi `DATABASE_URL`. Cek log `[CHAT HISTORY]`. |
 
 ---
@@ -246,15 +249,18 @@ backend/
 │   ├── ingestKnowledgeBase.js    # CLI ingest RAG
 │   └── initDatabase.js           # Schema + seed PostgreSQL
 ├── src/
-│   ├── app.js                    # Entry Express, CORS, docs, error handler
+│   ├── app.js                    # Entry Express, Helmet, CORS, compression, rate limit, docs
+│   ├── config/cors.js            # Resolusi origin CORS yang aman
 │   ├── controllers/              # health, product, order, chat
 │   ├── docs/                     # openapi.json + Swagger UI
+│   ├── middleware/rateLimit.js   # Global & chat rate limiter
 │   ├── routes/apiRoutes.js       # Route /api/v1
 │   ├── services/
 │   │   ├── ai/                   # Agent, tools, guardrail, memory
 │   │   ├── database/             # PostgreSQL + repository + fallback
+│   │   ├── konveksi/             # catalog helper + pricingService (single source)
 │   │   └── rag/                  # Chunking, embedding, Pinecone
 │   ├── validators/               # Skema Joi
-│   └── data/seedData.json        # Sumber data katalog fallback
+│   └── data/catalog.js           # SUMBER DATA KATALOG KANONIK
 └── tests/                        # Jest test suite
 ```

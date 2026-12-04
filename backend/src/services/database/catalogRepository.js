@@ -1,4 +1,15 @@
-const seedData = require('../../data/seedData.json');
+const {
+  PRODUCTS,
+  FABRICS,
+  PRICING_TIERS,
+  getProductById,
+  getProductBySlug: findProductBySlug,
+  getFabricByCode: findFabricByCode,
+  getFabricById,
+  filterProductsByCategory,
+  toApiProduct,
+  toApiFabric
+} = require('../../data/catalog');
 const { isDatabaseConfigured, query } = require('./postgres');
 const { ensureDatabaseSchema } = require('./schema');
 
@@ -25,23 +36,42 @@ function asArray(value) {
   return [];
 }
 
+/**
+ * Data kanonik selalu menang atas baris DB agar API, AI, dan seed tidak
+ * pernah menghasilkan katalog yang berbeda. Baris DB tetap dipakai untuk
+ * produk di luar katalog kanonik (jika nanti ada admin panel).
+ */
+function enrichProduct(product) {
+  const canonical =
+    getProductById(product.id) || findProductBySlug(product.slug);
+  if (!canonical) return product;
+  return { ...product, ...toApiProduct(canonical) };
+}
+
+function enrichFabric(fabric) {
+  const canonical =
+    findFabricByCode(fabric.code) || getFabricById(fabric.id);
+  if (!canonical) return fabric;
+  return { ...fabric, ...toApiFabric(canonical) };
+}
+
 function mapProductRow(row) {
-  return {
+  return enrichProduct({
     id: Number(row.id),
     slug: row.slug,
     name: row.name,
     category: row.category,
     description: row.description ?? '',
     base_price: Number(row.base_price ?? 0),
-    min_order: Number(row.min_order ?? 24),
+    min_order: Number(row.min_order ?? 12),
     image_url: row.image_url ?? '',
     recommended_fabrics: asArray(row.recommended_fabrics),
     is_featured: Boolean(row.is_featured)
-  };
+  });
 }
 
 function mapFabricRow(row) {
-  return {
+  return enrichFabric({
     id: Number(row.id),
     code: row.code,
     name: row.name,
@@ -49,7 +79,7 @@ function mapFabricRow(row) {
     thickness: row.thickness ?? '',
     characteristics: row.characteristics ?? '',
     price_modifier: Number(row.price_modifier ?? 0)
-  };
+  });
 }
 
 function mapPricingTierRow(row) {
@@ -61,25 +91,18 @@ function mapPricingTierRow(row) {
   };
 }
 
-function filterProducts(products, category) {
-  if (!category) return products;
-  const needle = String(category).trim().toLowerCase();
-  if (!needle) return products;
-  return products.filter(
-    (product) => product.category.toLowerCase() === needle
-  );
-}
-
 function fallbackProducts(category) {
-  return filterProducts(seedData.products, category);
+  return filterProductsByCategory(PRODUCTS, category).map(toApiProduct);
 }
 
 function fallbackProductBySlug(slug) {
-  return seedData.products.find((product) => product.slug === slug) ?? null;
+  const product = findProductBySlug(slug);
+  return product ? toApiProduct(product) : null;
 }
 
 function fallbackFabricByCode(code) {
-  return seedData.fabrics.find((fabric) => fabric.code === code) ?? null;
+  const fabric = findFabricByCode(code);
+  return fabric ? toApiFabric(fabric) : null;
 }
 
 async function getProducts(category) {
@@ -97,10 +120,10 @@ async function getProducts(category) {
       return fallbackProducts(category);
     }
 
-    return filterProducts(rows.map(mapProductRow), category);
+    return filterProductsByCategory(rows.map(mapProductRow), category);
   } catch (error) {
     console.warn(
-      `[DB] Gagal mengambil products, memakai seedData.json: ${error.message}`
+      `[DB] Gagal mengambil products, memakai katalog kanonik: ${error.message}`
     );
     return fallbackProducts(category);
   }
@@ -113,9 +136,12 @@ async function getProductBySlug(slug) {
 
   try {
     await ensureDatabaseSchema();
+    const canonical = findProductBySlug(slug);
+    const targetSlug = canonical?.slug ?? slug;
+
     const { rows } = await query(
       `SELECT ${PRODUCT_COLUMNS} FROM products WHERE slug = $1 LIMIT 1`,
-      [slug]
+      [targetSlug]
     );
 
     if (rows.length > 0) {
@@ -127,13 +153,13 @@ async function getProductBySlug(slug) {
     );
 
     if (countRows[0]?.count === 0) {
-      return fallbackProductBySlug(slug);
+      return canonical ? toApiProduct(canonical) : null;
     }
 
     return null;
   } catch (error) {
     console.warn(
-      `[DB] Gagal mengambil product "${slug}", memakai seedData.json: ${error.message}`
+      `[DB] Gagal mengambil product "${slug}", memakai katalog kanonik: ${error.message}`
     );
     return fallbackProductBySlug(slug);
   }
@@ -141,7 +167,7 @@ async function getProductBySlug(slug) {
 
 async function getFabrics() {
   if (!isDatabaseConfigured()) {
-    return seedData.fabrics;
+    return FABRICS.map(toApiFabric);
   }
 
   try {
@@ -151,15 +177,15 @@ async function getFabrics() {
     );
 
     if (rows.length === 0) {
-      return seedData.fabrics;
+      return FABRICS.map(toApiFabric);
     }
 
     return rows.map(mapFabricRow);
   } catch (error) {
     console.warn(
-      `[DB] Gagal mengambil fabrics, memakai seedData.json: ${error.message}`
+      `[DB] Gagal mengambil fabrics, memakai katalog kanonik: ${error.message}`
     );
-    return seedData.fabrics;
+    return FABRICS.map(toApiFabric);
   }
 }
 
@@ -170,9 +196,12 @@ async function getFabricByCode(code) {
 
   try {
     await ensureDatabaseSchema();
+    const canonical = findFabricByCode(code);
+    const targetCode = canonical?.code ?? code;
+
     const { rows } = await query(
       `SELECT ${FABRIC_COLUMNS} FROM fabrics WHERE code = $1 LIMIT 1`,
-      [code]
+      [targetCode]
     );
 
     if (rows.length > 0) {
@@ -184,13 +213,13 @@ async function getFabricByCode(code) {
     );
 
     if (countRows[0]?.count === 0) {
-      return fallbackFabricByCode(code);
+      return canonical ? toApiFabric(canonical) : null;
     }
 
     return null;
   } catch (error) {
     console.warn(
-      `[DB] Gagal mengambil fabric "${code}", memakai seedData.json: ${error.message}`
+      `[DB] Gagal mengambil fabric "${code}", memakai katalog kanonik: ${error.message}`
     );
     return fallbackFabricByCode(code);
   }
@@ -198,7 +227,7 @@ async function getFabricByCode(code) {
 
 async function getPricingTiers() {
   if (!isDatabaseConfigured()) {
-    return seedData.pricing_tiers;
+    return PRICING_TIERS;
   }
 
   try {
@@ -210,15 +239,15 @@ async function getPricingTiers() {
     );
 
     if (rows.length === 0) {
-      return seedData.pricing_tiers;
+      return PRICING_TIERS;
     }
 
     return rows.map(mapPricingTierRow);
   } catch (error) {
     console.warn(
-      `[DB] Gagal mengambil pricing_tiers, memakai seedData.json: ${error.message}`
+      `[DB] Gagal mengambil pricing_tiers, memakai katalog kanonik: ${error.message}`
     );
-    return seedData.pricing_tiers;
+    return PRICING_TIERS;
   }
 }
 

@@ -35,7 +35,7 @@ Namespace mengikuti `PINECONE_NAMESPACE` (default `rag-docs`), sama dengan konfi
 
 ## Aturan konten
 
-- Selaras dengan `backend/src/data/seedData.json` dan aturan bisnis Ken Konveksi.
+- Selaras dengan katalog kanonik `backend/src/data/catalog.js` dan aturan bisnis Ken Konveksi.
 - Jangan mencantumkan data pribadi pelanggan atau API key.
 - Gunakan bahasa Indonesia yang ramah, ringkas, dan jelas.
 - Harga selalu disebut sebagai estimasi indikatif, bukan penawaran final.

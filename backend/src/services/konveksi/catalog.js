@@ -1,401 +1,24 @@
-const KONVEKSI_FABRICS = {
-  'combed-30s': {
-    id: 'combed-30s',
-    name: 'Cotton Combed 30s',
-    gsm: '140–150 gsm',
-    characteristics:
-      '100% serat kapas murni, halus, ringan, adem, dan menyerap keringat dengan baik.',
-    bestFor: 'Kaos event, kaos distro, merchandise, dan pemakaian harian tropis.'
-  },
-  'combed-24s': {
-    id: 'combed-24s',
-    name: 'Cotton Combed 24s',
-    gsm: '170–185 gsm',
-    characteristics:
-      'Ketebalan sedang (bestseller), tidak menerawang, tetap adem, dan jatuh rapi di badan.',
-    bestFor: 'Kaos komunitas, seragam kasual perusahaan, kaos brand premium.'
-  },
-  'combed-20s': {
-    id: 'combed-20s',
-    name: 'Cotton Combed 20s',
-    gsm: '190–210 gsm',
-    characteristics:
-      'Paling tebal di lini combed, struktur kokoh, awet dicuci berulang kali.',
-    bestFor: 'Kaos oversize, kaos kerja lapangan ringan, streetwear.'
-  },
-  'cotton-bamboo': {
-    id: 'cotton-bamboo',
-    name: 'Cotton Bamboo 30s',
-    gsm: '150–160 gsm',
-    characteristics:
-      'Campuran katun & serat bambu, super lembut, antibakteri alami, anti-bau, ekstra sejuk.',
-    bestFor: 'Kaos eksklusif, executive gift, brand fashion sensitif kulit.'
-  },
-  'lacoste-cvc': {
-    id: 'lacoste-cvc',
-    name: 'Lacoste CVC Pique',
-    gsm: '200–220 gsm',
-    characteristics:
-      'Rajutan berpori segi enam khas polo, rapi, tidak mudah melar atau menyusut.',
-    bestFor: 'Polo shirt seragam kantor, panitia event, komunitas otomotif.'
-  },
-  'lacoste-cotton': {
-    id: 'lacoste-cotton',
-    name: 'Lacoste Cotton 100%',
-    gsm: '210–230 gsm',
-    characteristics:
-      'Lebih lembut dan lebih dingin dibanding CVC karena 100% katun.',
-    bestFor: 'Polo shirt premium, seragam hospitality & golf/corporate gift.'
-  },
-  'american-drill': {
-    id: 'american-drill',
-    name: 'American Drill 1919',
-    gsm: '220–240 gsm',
-    characteristics:
-      'Tenunan twill diagonal kuat, tidak mudah kusut, tekstur tegas & profesional.',
-    bestFor: 'Kemeja PDH, seragam kerja, almamater ekonomis, dan totebag tebal.'
-  },
-  'nagata-drill': {
-    id: 'nagata-drill',
-    name: 'Nagata / Japan Drill',
-    gsm: '230–250 gsm',
-    characteristics:
-      'Kadar katun tinggi, lebih adem dan halus dibanding American Drill, warna awet.',
-    bestFor: 'Kemeja PDH/PDL premium, seragam organisasi, jas almamater.'
-  },
-  ripstop: {
-    id: 'ripstop',
-    name: 'Ripstop Kotak-Kotak',
-    gsm: '200–220 gsm',
-    characteristics:
-      'Pola kotak penguat benang anti-sobek, ringan, cepat kering, tangguh di lapangan.',
-    bestFor: 'Kemeja PDL outdoor, seragam teknik/tambang, wearpack ringan.'
-  },
-  'cotton-fleece': {
-    id: 'cotton-fleece',
-    name: 'Cotton Fleece',
-    gsm: '280–330 gsm',
-    characteristics:
-      'Luar halus rata, dalam berbulu lembut & hangat, empuk serta nyaman.',
-    bestFor: 'Hoodie pullover, zipper hoodie, crewneck, dan jaket varsity.'
-  },
-  'baby-terry': {
-    id: 'baby-terry',
-    name: 'Baby Terry',
-    gsm: '240–260 gsm',
-    characteristics:
-      'Bagian dalam berloop (tidak berbulu tebal), lebih ringan dan tidak gerah.',
-    bestFor: 'Sweater/hoodie harian untuk cuaca hangat & seragam santai.'
-  },
-  'taslan-balon': {
-    id: 'taslan-balon',
-    name: 'Taslan / Parasut Micro',
-    gsm: '140–170 gsm',
-    characteristics:
-      'Tahan angin (windproof) dan tahan percikan air (water-repellent), ringan.',
-    bestFor: 'Jaket coach, bomber, jaket motor/touring, dan jaket outdoor.'
-  },
-  'dryfit-milano': {
-    id: 'dryfit-milano',
-    name: 'Dryfit Milano / Benzema',
-    gsm: '150–170 gsm',
-    characteristics:
-      'Berpori zig-zag/heksagonal, sangat ringan, quick-dry, menyerap dan melepas keringat cepat.',
-    bestFor: 'Jersey futsal, sepak bola, lari, sepeda, dan esports full print.'
-  },
-  'canvas-marsoto': {
-    id: 'canvas-marsoto',
-    name: 'Canvas Marsoto / Twill',
-    gsm: '260–300 gsm',
-    characteristics:
-      'Serat kanvas tebal, kokoh, dan bertekstur natural yang kuat menahan beban.',
-    bestFor: 'Totebag seminar/brand, goodiebag, apron, dan jaket canvas.'
-  }
-};
+/**
+ * Helper katalog & pesan WhatsApp untuk AI Consultant.
+ * Data produk/kain/harga berasal dari `src/data/catalog.js` (single source).
+ * Perhitungan harga berasal dari `pricingService.js`.
+ */
 
-const PRINT_METHODS = {
-  polos: {
-    id: 'polos',
-    name: 'Polos (Tanpa Sablon/Bordir)',
-    pricePerUnit: 0,
-    minRecommendedQty: 12,
-    description: 'Produk polos siap pakai atau untuk kebutuhan basic.'
-  },
-  'sablon-rubber': {
-    id: 'sablon-rubber',
-    name: 'Sablon Rubber (1 Sisi)',
-    pricePerUnit: 10000,
-    minRecommendedQty: 12,
-    description: 'Tinta elastis menutup serat kain dengan baik, ekonomis & awet.'
-  },
-  'sablon-dtf': {
-    id: 'sablon-dtf',
-    name: 'Sablon DTF Full Color (1 Sisi)',
-    pricePerUnit: 12000,
-    minRecommendedQty: 12,
-    description: 'Direct Transfer Film, cocok untuk logo full color, gradasi, dan foto.'
-  },
-  'sablon-plastisol': {
-    id: 'sablon-plastisol',
-    name: 'Sablon Plastisol (1 Sisi)',
-    pricePerUnit: 15000,
-    minRecommendedQty: 24,
-    description: 'Tinta berbasis minyak standar distro, warna pekat, detail tajam, tahan lama.'
-  },
-  'sablon-discharge': {
-    id: 'sablon-discharge',
-    name: 'Sablon Discharge (1 Sisi)',
-    pricePerUnit: 18000,
-    minRecommendedQty: 24,
-    description: 'Tinta cabut warna yang meresap ke serat katun, hasil lembut tanpa terasa tebal.'
-  },
-  'bordir-standar': {
-    id: 'bordir-standar',
-    name: 'Bordir Komputer Standar (1–2 Titik)',
-    pricePerUnit: 15000,
-    minRecommendedQty: 12,
-    description: 'Bordir mesin komputer presisi untuk logo dada & tulisan punggung/lengan.'
-  },
-  'bordir-timbul': {
-    id: 'bordir-timbul',
-    name: 'Bordir Komputer 3D / Timbul',
-    pricePerUnit: 22000,
-    minRecommendedQty: 12,
-    description: 'Bordir berdimensi tebal dengan busa/emblem untuk tampilan eksklusif.'
-  },
-  'full-sublim': {
-    id: 'full-sublim',
-    name: 'Printing Sublimasi Full Body',
-    pricePerUnit: 20000,
-    minRecommendedQty: 12,
-    description: 'Cetak full motif menyatu ke serat kain polyester/dryfit tanpa luntur.'
-  }
-};
-
-const KONVEKSI_PRODUCTS = {
-  'kaos-oblong': {
-    id: 'kaos-oblong',
-    name: 'Kaos Oblong / T-Shirt',
-    category: 'Kaos',
-    moq: 12,
-    estimatedDaysMin: 7,
-    estimatedDaysMax: 10,
-    supportsLongSleeve: true,
-    longSleeveSurcharge: 10000,
-    supportsZipper: false,
-    defaultPrintMethod: 'sablon-dtf',
-    compatibleFabrics: ['combed-30s', 'combed-24s', 'combed-20s', 'cotton-bamboo'],
-    fabricPrices: {
-      'combed-30s': 50000,
-      'combed-24s': 55000,
-      'combed-20s': 62000,
-      'cotton-bamboo': 68000
-    },
-    highlights: [
-      'Jahitan rantai pundak & overdeck 3 jarum rapi standar distro',
-      'Pilihan kerah O-neck / V-neck dan rib leher anti-melar',
-      'Cocok untuk kaos event, komunitas, merchandise, hingga brand clothing'
-    ]
-  },
-  'polo-shirt': {
-    id: 'polo-shirt',
-    name: 'Polo Shirt / Kaos Kerah',
-    category: 'Kaos Berkerah',
-    moq: 12,
-    estimatedDaysMin: 10,
-    estimatedDaysMax: 14,
-    supportsLongSleeve: true,
-    longSleeveSurcharge: 10000,
-    supportsZipper: false,
-    defaultPrintMethod: 'bordir-standar',
-    compatibleFabrics: ['lacoste-cvc', 'lacoste-cotton', 'combed-24s'],
-    fabricPrices: {
-      'lacoste-cvc': 75000,
-      'lacoste-cotton': 88000,
-      'combed-24s': 70000
-    },
-    highlights: [
-      'Kerah & manset rajut custom list warna',
-      'Plaket 2–3 kancing rapi dengan penguat obras 4 benang',
-      'Ideal untuk seragam kantor kasual, panitia, dan komunitas'
-    ]
-  },
-  'kemeja-pdh': {
-    id: 'kemeja-pdh',
-    name: 'Kemeja PDH / Seragam Kantor',
-    category: 'Kemeja',
-    moq: 12,
-    estimatedDaysMin: 12,
-    estimatedDaysMax: 16,
-    supportsLongSleeve: true,
-    longSleeveSurcharge: 12000,
-    supportsZipper: false,
-    defaultPrintMethod: 'bordir-standar',
-    compatibleFabrics: ['american-drill', 'nagata-drill'],
-    fabricPrices: {
-      'american-drill': 115000,
-      'nagata-drill': 135000
-    },
-    highlights: [
-      'Pola formal/semi-formal dengan kerah keras & saku tempel/bobok',
-      'Jahitan double stick presisi dan kancing eksklusif',
-      'Bisa tambah skoder bahu, lubang pulpen, dan variasi lis warna'
-    ]
-  },
-  'kemeja-pdl': {
-    id: 'kemeja-pdl',
-    name: 'Kemeja PDL / Lapangan',
-    category: 'Kemeja',
-    moq: 12,
-    estimatedDaysMin: 14,
-    estimatedDaysMax: 18,
-    supportsLongSleeve: true,
-    longSleeveSurcharge: 12000,
-    supportsZipper: false,
-    defaultPrintMethod: 'bordir-standar',
-    compatibleFabrics: ['ripstop', 'nagata-drill', 'american-drill'],
-    fabricPrices: {
-      ripstop: 135000,
-      'nagata-drill': 145000,
-      'american-drill': 125000
-    },
-    highlights: [
-      'Dua saku dada bertutup + skoder bahu & tali penggulung lengan',
-      'Ventilasi punggung (air flow) opsional untuk kerja lapangan',
-      'Tahan gesekan & sobek untuk kegiatan outdoor, teknik, dan organisasi'
-    ]
-  },
-  hoodie: {
-    id: 'hoodie',
-    name: 'Hoodie / Sweater Pullover',
-    category: 'Outerwear',
-    moq: 12,
-    estimatedDaysMin: 14,
-    estimatedDaysMax: 18,
-    supportsLongSleeve: false,
-    longSleeveSurcharge: 0,
-    supportsZipper: true,
-    defaultPrintMethod: 'sablon-plastisol',
-    compatibleFabrics: ['cotton-fleece', 'baby-terry'],
-    fabricPrices: {
-      'cotton-fleece': 145000,
-      'baby-terry': 130000
-    },
-    highlights: [
-      'Tali hoodie cotton dengan stopper/eyelets metal rapi',
-      'Saku kangguru depan dengan penguat jahitan bartack',
-      'Opsi model Pullover, Crewneck, atau Zipper Hoodie'
-    ]
-  },
-  'jaket-varsity': {
-    id: 'jaket-varsity',
-    name: 'Jaket Varsity / Coach / Bomber',
-    category: 'Outerwear',
-    moq: 12,
-    estimatedDaysMin: 14,
-    estimatedDaysMax: 21,
-    supportsLongSleeve: false,
-    longSleeveSurcharge: 0,
-    supportsZipper: true,
-    defaultPrintMethod: 'bordir-timbul',
-    compatibleFabrics: ['cotton-fleece', 'taslan-balon', 'canvas-marsoto'],
-    fabricPrices: {
-      'cotton-fleece': 175000,
-      'taslan-balon': 170000,
-      'canvas-marsoto': 185000
-    },
-    highlights: [
-      'Furing dalam adem (quilting / jaring / satin puring)',
-      'Kancing snap metal atau resleting YKK berkualitas',
-      'Cocok untuk jaket angkatan, komunitas motor, dan brand outerwear'
-    ]
-  },
-  'jersey-printing': {
-    id: 'jersey-printing',
-    name: 'Jersey Olahraga / Esports',
-    category: 'Sportswear',
-    moq: 12,
-    estimatedDaysMin: 10,
-    estimatedDaysMax: 14,
-    supportsLongSleeve: true,
-    longSleeveSurcharge: 10000,
-    supportsZipper: false,
-    defaultPrintMethod: 'full-sublim',
-    compatibleFabrics: ['dryfit-milano'],
-    fabricPrices: {
-      'dryfit-milano': 85000
-    },
-    highlights: [
-      'Gratis custom nama & nomor punggung per pemain',
-      'Pilihan kerah V-neck sport, kerah sanghai, atau kerah polo sport',
-      'Tinta sublimasi OEKO-TEX cerah, anti-luntur, dan ringan dipakai bertanding'
-    ]
-  },
-  'almamater-wearpack': {
-    id: 'almamater-wearpack',
-    name: 'Jas Almamater / Wearpack Safety',
-    category: 'Seragam Khusus',
-    moq: 20,
-    estimatedDaysMin: 14,
-    estimatedDaysMax: 21,
-    supportsLongSleeve: false,
-    longSleeveSurcharge: 0,
-    supportsZipper: true,
-    defaultPrintMethod: 'bordir-standar',
-    compatibleFabrics: ['american-drill', 'nagata-drill', 'ripstop', 'canvas-marsoto'],
-    fabricPrices: {
-      'american-drill': 155000,
-      'nagata-drill': 175000,
-      ripstop: 170000,
-      'canvas-marsoto': 185000
-    },
-    highlights: [
-      'Jas almamater berfuring penuh + bantalan bahu rapi',
-      'Wearpack safety mendukung pita scotlight reflektif 3M / lokal',
-      'Jahitan rantai kuat untuk kebutuhan industri, bengkel, dan kampus'
-    ]
-  },
-  totebag: {
-    id: 'totebag',
-    name: 'Totebag / Goodiebag Custom',
-    category: 'Tas & Aksesoris',
-    moq: 24,
-    estimatedDaysMin: 7,
-    estimatedDaysMax: 10,
-    supportsLongSleeve: false,
-    longSleeveSurcharge: 0,
-    supportsZipper: true,
-    defaultPrintMethod: 'sablon-dtf',
-    compatibleFabrics: ['canvas-marsoto', 'american-drill'],
-    fabricPrices: {
-      'canvas-marsoto': 32000,
-      'american-drill': 28000
-    },
-    highlights: [
-      'Ukuran standar 30x40 cm atau custom sesuai kebutuhan seminar/brand',
-      'Tali webbing/kanvas dengan jahitan silang (X-box) kuat menahan beban',
-      'Opsi tambahan resleting, kancing magnet, dan saku dalam'
-    ]
-  }
-};
-
-const DISCOUNT_TIERS = [
-  { minQty: 12, maxQty: 23, discountPercent: 0, label: 'Standar (12–23 pcs)' },
-  { minQty: 24, maxQty: 49, discountPercent: 5, label: 'Grosir Tier 1 (24–49 pcs, Diskon 5%)' },
-  { minQty: 50, maxQty: 99, discountPercent: 10, label: 'Grosir Tier 2 (50–99 pcs, Diskon 10%)' },
-  { minQty: 100, maxQty: 249, discountPercent: 15, label: 'Korporat (100–249 pcs, Diskon 15%)' },
-  { minQty: 250, maxQty: null, discountPercent: 20, label: 'Partai Besar (250+ pcs, Diskon 20%)' }
-];
-
-const JUMBO_SURCHARGES = {
-  XXL: 10000,
-  '3XL': 15000,
-  '4XL': 20000
-};
-
-const EXTRA_DESIGN_POINT_PRICE = 7500;
-const ZIPPER_SURCHARGE = 15000;
-const EXTRA_POCKET_OR_REFLECTOR_SURCHARGE = 10000;
+const {
+  KONVEKSI_FABRICS,
+  KONVEKSI_PRODUCTS,
+  PRINT_METHODS,
+  DISCOUNT_TIERS,
+  JUMBO_SURCHARGES,
+  EXTRA_DESIGN_POINT_PRICE,
+  ZIPPER_SURCHARGE,
+  EXTRA_POCKET_OR_REFLECTOR_SURCHARGE,
+  getDiscountTier
+} = require('../../data/catalog');
+const {
+  calculateQuote,
+  formatSizeBreakdown
+} = require('./pricingService');
 
 function normalizeWhatsappNumber(raw) {
   const digits = (raw ?? '').replace(/\D/g, '');
@@ -436,166 +59,8 @@ function formatRupiah(amount) {
   }).format(Math.round(amount));
 }
 
-function getDiscountTier(quantity) {
-  for (let i = DISCOUNT_TIERS.length - 1; i >= 0; i--) {
-    if (quantity >= DISCOUNT_TIERS[i].minQty) {
-      return DISCOUNT_TIERS[i];
-    }
-  }
-  return {
-    minQty: 1,
-    maxQty: 11,
-    discountPercent: 0,
-    label: 'Di bawah MOQ (< 12 pcs)'
-  };
-}
-
-function formatSizeBreakdown(sizes) {
-  if (!sizes) return '';
-  const order = ['S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL'];
-  return order
-    .filter((key) => typeof sizes[key] === 'number' && sizes[key] > 0)
-    .map((key) => `${key}: ${sizes[key]}`)
-    .join(', ');
-}
-
 function calculateKonveksiQuote(input) {
-  const product = KONVEKSI_PRODUCTS[input.productId];
-  const warnings = [];
-
-  const selectedFabricId =
-    input.fabricId && product.compatibleFabrics.includes(input.fabricId)
-      ? input.fabricId
-      : product.compatibleFabrics[0];
-
-  if (input.fabricId && !product.compatibleFabrics.includes(input.fabricId)) {
-    warnings.push(
-      `Bahan "${KONVEKSI_FABRICS[input.fabricId]?.name ?? input.fabricId}" kurang umum untuk ${product.name}; perhitungan dialihkan ke bahan rekomendasi "${KONVEKSI_FABRICS[selectedFabricId].name}".`
-    );
-  }
-
-  const fabric = KONVEKSI_FABRICS[selectedFabricId];
-  const unitBasePrice =
-    product.fabricPrices[selectedFabricId] ??
-    Object.values(product.fabricPrices)[0] ??
-    75000;
-
-  const printMethodId = input.printMethod ?? product.defaultPrintMethod;
-  const printSpec = PRINT_METHODS[printMethodId];
-
-  if (input.quantity < product.moq) {
-    warnings.push(
-      `Minimal order (MOQ) untuk ${product.name} adalah ${product.moq} pcs. Pesanan di bawah MOQ dapat dikenakan biaya setup sablon/pola atau penyesuaian harga konfirmasi admin.`
-    );
-  }
-
-  if (input.quantity < printSpec.minRecommendedQty) {
-    warnings.push(
-      `Metode ${printSpec.name} direkomendasikan minimal ${printSpec.minRecommendedQty} pcs agar biaya cetak lebih efisien (alternatif hemat untuk <24 pcs: Sablon DTF).`
-    );
-  }
-
-  const tier = getDiscountTier(input.quantity);
-  const subtotalBase = unitBasePrice * input.quantity;
-  const discountAmount = Math.round((subtotalBase * tier.discountPercent) / 100);
-
-  const printCostPerUnit = printSpec.pricePerUnit;
-  const printTotal = printCostPerUnit * input.quantity;
-
-  const extraDesignPoints = Math.max(0, input.extraDesignPoints ?? 0);
-  const extraDesignTotal =
-    extraDesignPoints * EXTRA_DESIGN_POINT_PRICE * input.quantity;
-
-  const longSleeve = Boolean(input.longSleeve && product.supportsLongSleeve);
-  const longSleeveCostPerUnit = longSleeve ? product.longSleeveSurcharge : 0;
-  const longSleeveTotal = longSleeveCostPerUnit * input.quantity;
-
-  const zipper = Boolean(input.zipper && product.supportsZipper);
-  const zipperTotal = zipper ? ZIPPER_SURCHARGE * input.quantity : 0;
-
-  const extraPocketOrReflector = Boolean(input.extraPocketOrReflector);
-  const extraPocketTotal = extraPocketOrReflector
-    ? EXTRA_POCKET_OR_REFLECTOR_SURCHARGE * input.quantity
-    : 0;
-
-  const jumboCounts = {
-    XXL: Math.max(0, input.sizeBreakdown?.XXL ?? 0),
-    '3XL': Math.max(0, input.sizeBreakdown?.['3XL'] ?? 0),
-    '4XL': Math.max(0, input.sizeBreakdown?.['4XL'] ?? 0)
-  };
-
-  const sizeTotalEntered = Object.values(input.sizeBreakdown ?? {}).reduce(
-    (sum, n) => sum + (typeof n === 'number' && n > 0 ? n : 0),
-    0
-  );
-  if (sizeTotalEntered > 0 && sizeTotalEntered !== input.quantity) {
-    warnings.push(
-      `Total rincian ukuran (${sizeTotalEntered} pcs) berbeda dengan jumlah pesanan (${input.quantity} pcs). Tambahan ukuran jumbo tetap dihitung sesuai rincian ukuran jumbo yang dimasukkan.`
-    );
-  }
-
-  const jumboSurchargeTotal =
-    jumboCounts.XXL * JUMBO_SURCHARGES.XXL +
-    jumboCounts['3XL'] * JUMBO_SURCHARGES['3XL'] +
-    jumboCounts['4XL'] * JUMBO_SURCHARGES['4XL'];
-
-  const totalPrice =
-    subtotalBase -
-    discountAmount +
-    printTotal +
-    extraDesignTotal +
-    longSleeveTotal +
-    zipperTotal +
-    extraPocketTotal +
-    jumboSurchargeTotal;
-
-  const averageUnitPrice =
-    input.quantity > 0 ? Math.round(totalPrice / input.quantity) : 0;
-  const dpPercent = 50;
-  const dpAmount = Math.round((totalPrice * dpPercent) / 100);
-  const remainingAmount = totalPrice - dpAmount;
-
-  const extraDays = input.quantity >= 150 ? 4 : input.quantity >= 80 ? 2 : 0;
-
-  return {
-    productId: product.id,
-    productName: product.name,
-    fabricId: fabric.id,
-    fabricName: fabric.name,
-    printMethodId: printSpec.id,
-    printMethodName: printSpec.name,
-    quantity: input.quantity,
-    moq: product.moq,
-    meetsMoq: input.quantity >= product.moq,
-    unitBasePrice,
-    subtotalBase,
-    discountPercent: tier.discountPercent,
-    discountLabel: tier.label,
-    discountAmount,
-    printCostPerUnit,
-    printTotal,
-    extraDesignPoints,
-    extraDesignCostPerPoint: EXTRA_DESIGN_POINT_PRICE,
-    extraDesignTotal,
-    longSleeve,
-    longSleeveCostPerUnit,
-    longSleeveTotal,
-    zipper,
-    zipperTotal,
-    extraPocketOrReflector,
-    extraPocketTotal,
-    jumboCounts,
-    jumboSurchargeTotal,
-    totalPrice,
-    averageUnitPrice,
-    dpPercent,
-    dpAmount,
-    remainingAmount,
-    estimatedDaysMin: product.estimatedDaysMin + extraDays,
-    estimatedDaysMax: product.estimatedDaysMax + extraDays,
-    sizeBreakdownSummary: formatSizeBreakdown(input.sizeBreakdown),
-    warnings
-  };
+  return calculateQuote(input);
 }
 
 function getCatalogOverview() {
@@ -603,21 +68,21 @@ function getCatalogOverview() {
   return {
     brandName: config.brandName,
     location: config.city,
-    products: Object.values(KONVEKSI_PRODUCTS).map((p) => ({
-      id: p.id,
-      name: p.name,
-      category: p.category,
-      moq: p.moq,
-      estimatedWorkDays: `${p.estimatedDaysMin}–${p.estimatedDaysMax} hari kerja`,
-      supportsLongSleeve: p.supportsLongSleeve,
-      supportsZipper: p.supportsZipper,
-      fabrics: p.compatibleFabrics.map((fId) => ({
-        id: fId,
-        name: KONVEKSI_FABRICS[fId].name,
-        gsm: KONVEKSI_FABRICS[fId].gsm,
-        basePrice: p.fabricPrices[fId]
+    products: Object.values(KONVEKSI_PRODUCTS).map((product) => ({
+      id: product.id,
+      name: product.name,
+      category: product.category,
+      moq: product.moq,
+      estimatedWorkDays: `${product.estimatedDaysMin}–${product.estimatedDaysMax} hari kerja`,
+      supportsLongSleeve: product.supportsLongSleeve,
+      supportsZipper: product.supportsZipper,
+      fabrics: product.compatibleFabrics.map((fabricId) => ({
+        id: fabricId,
+        name: KONVEKSI_FABRICS[fabricId].name,
+        gsm: KONVEKSI_FABRICS[fabricId].gsm,
+        basePrice: product.fabricPrices[fabricId]
       })),
-      highlights: p.highlights
+      highlights: product.highlights
     })),
     fabrics: Object.values(KONVEKSI_FABRICS),
     printMethods: Object.values(PRINT_METHODS),
@@ -634,7 +99,10 @@ function getCatalogOverview() {
   };
 }
 
-function buildWhatsAppOrderMessage(order, brandName = getKonveksiConfig().brandName) {
+function buildWhatsAppOrderMessage(
+  order,
+  brandName = getKonveksiConfig().brandName
+) {
   const lines = [
     `Halo Admin *${brandName}*, saya ingin melakukan pemesanan konveksi dengan detail berikut:`,
     ''

@@ -77,6 +77,7 @@ describe('Dokumentasi API', () => {
 
     const expectedPaths = [
       '/api/v1/health',
+      '/api/v1/health/ready',
       '/api/v1/products',
       '/api/v1/products/{slug}',
       '/api/v1/fabrics',
@@ -181,7 +182,7 @@ describe('Katalog dengan fallback JSON', () => {
     }
   });
 
-  it('POST /api/v1/orders/estimate menghitung estimasi dari seedData', async () => {
+  it('POST /api/v1/orders/estimate menghitung estimasi dari katalog kanonik', async () => {
     const { server, baseUrl } = await startTestServer();
     try {
       const res = await fetch(`${baseUrl}/api/v1/orders/estimate`, {
@@ -200,10 +201,15 @@ describe('Katalog dengan fallback JSON', () => {
       expect(res.status).toBe(200);
       const json = await res.json();
       expect(json.status).toBe('success');
-      expect(json.data.unit_price_estimate).toBe(131000);
-      expect(json.data.estimated_min).toBe(3050000);
-      expect(json.data.estimated_max).toBe(3250000);
-      expect(json.data.estimated_work_days).toBe('10-14 hari kerja');
+      expect(json.data.unit_price_estimate).toBe(133750);
+      expect(json.data.estimated_total).toBe(3210000);
+      expect(json.data.estimated_min).toBe(3210000);
+      expect(json.data.estimated_max).toBe(3210000);
+      expect(json.data.estimated_work_days).toBe('14-18 hari kerja');
+      expect(json.data.quote.discountPercent).toBe(5);
+      expect(json.data.quote.discountAmount).toBe(150000);
+      expect(json.data.quote.totalPrice).toBe(3210000);
+      expect(json.data.quote.dpAmount).toBe(1605000);
       expect(json.data.whatsapp_url.startsWith('https://wa.me/')).toBe(true);
     } finally {
       await closeServer(server);

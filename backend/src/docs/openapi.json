@@ -3,7 +3,7 @@
   "info": {
     "title": "KEN KONVEKSI Backend API",
     "version": "1.0.0",
-    "description": "Dokumentasi kontrak API backend KEN KONVEKSI untuk katalog konveksi, simulasi estimasi pesanan, dan AI Consultant berbasis RAG.\n\nBase path: `/api/v1`.\n\nCatatan perilaku:\n- Semua response error memakai bentuk `{ status, message, errors? }`.\n- `GET /api/v1/health` melaporkan status konfigurasi layanan (OpenAI, Pinecone, database), bukan ping eksternal.\n- Katalog dan chat history memakai PostgreSQL bila `DATABASE_URL` diisi. Jika kosong atau koneksi gagal, backend otomatis fallback ke `seedData.json` dan `chat_history.json`.\n- `POST /api/v1/chat` mendukung response JSON dan streaming SSE (AI SDK UI Message Stream). Setiap turn yang berhasil disimpan ke chat history (`session_id`, `user_message`, `assistant_reply`, `sources_used`, `timestamp`).\n- Jika `OPENAI_API_KEY` belum diisi, mode JSON mengembalikan graceful fallback `200`, sedangkan mode streaming mengembalikan `500` dengan pesan konfigurasi.\n- Harga yang dihasilkan endpoint estimasi bersifat indikatif; harga final dikonfirmasi Owner via WhatsApp."
+    "description": "Dokumentasi kontrak API backend KEN KONVEKSI untuk katalog konveksi, simulasi estimasi pesanan, dan AI Consultant berbasis RAG.\n\nBase path: `/api/v1`.\n\nCatatan perilaku:\n- Semua response error memakai bentuk `{ status, message, errors? }`.\n- `GET /api/v1/health` adalah liveness ringan yang melaporkan status konfigurasi layanan (OpenAI, Pinecone, database), bukan ping eksternal.\n- `GET /api/v1/health/ready` adalah readiness check yang benar-benar menguji koneksi database (dengan timeout singkat) dan mengembalikan `503` bila komponen wajib gagal.\n- Katalog dan chat history memakai PostgreSQL bila `DATABASE_URL` diisi. Jika kosong atau koneksi gagal, backend otomatis fallback ke katalog kanonik (`src/data/catalog.js`) dan `chat_history.json`.\n- `POST /api/v1/chat` mendukung response JSON dan streaming SSE (AI SDK UI Message Stream). Setiap turn yang berhasil disimpan ke chat history (`session_id`, `user_message`, `assistant_reply`, `sources_used`, `timestamp`).\n- Jika `OPENAI_API_KEY` belum diisi, mode JSON mengembalikan graceful fallback `200`, sedangkan mode streaming mengembalikan `500` dengan pesan konfigurasi.\n- Harga yang dihasilkan endpoint estimasi bersifat indikatif; harga final dikonfirmasi Owner via WhatsApp."
   },
   "servers": [
     {
@@ -40,7 +40,9 @@
   "paths": {
     "/api/v1/health": {
       "get": {
-        "tags": ["Health"],
+        "tags": [
+          "Health"
+        ],
         "summary": "Status server & koneksi layanan",
         "description": "Mengembalikan status server, versi, environment, uptime, dan status konfigurasi layanan. Nilai `configured` menunjukkan apakah environment variable yang dibutuhkan sudah terisi. `database.mode` bernilai `postgresql` bila `DATABASE_URL` diisi, atau `json-fallback` bila kosong.",
         "operationId": "getHealth",
@@ -86,9 +88,11 @@
     },
     "/api/v1/products": {
       "get": {
-        "tags": ["Katalog"],
+        "tags": [
+          "Katalog"
+        ],
         "summary": "Daftar produk konveksi",
-        "description": "Mengembalikan seluruh produk dari `seedData.json`. Filter `category` bersifat case-insensitive. Jika tidak ada produk yang cocok, endpoint tetap mengembalikan `200` dengan array kosong.",
+        "description": "Mengembalikan seluruh produk dari katalog kanonik (`src/data/catalog.js`). Filter `category` bersifat case-insensitive dan mencocokkan kategori, slug, atau alias produk (mis. `kaos`, `polo`, `kemeja`, `jaket`, `seragam`, `totebag`, `kemeja-pdl`). Jika tidak ada produk yang cocok, endpoint tetap mengembalikan `200` dengan array kosong.",
         "operationId": "getProducts",
         "parameters": [
           {
@@ -122,7 +126,10 @@
                       "base_price": 135000,
                       "min_order": 24,
                       "image_url": "https://placehold.co/600x400?text=Kemeja+PDL+Ken+Konveksi",
-                      "recommended_fabrics": ["American Drill", "Nagata Drill"],
+                      "recommended_fabrics": [
+                        "American Drill",
+                        "Nagata Drill"
+                      ],
                       "is_featured": true
                     }
                   ]
@@ -138,7 +145,9 @@
     },
     "/api/v1/products/{slug}": {
       "get": {
-        "tags": ["Katalog"],
+        "tags": [
+          "Katalog"
+        ],
         "summary": "Detail produk berdasarkan slug",
         "description": "Mencari produk berdasarkan `slug` persis (case-sensitive). Slug yang tersedia: `kemeja-pdl-instansi-drill`, `jaket-bomber-komunitas-taslan`, dan `kaos-distro-combed-24s`.",
         "operationId": "getProductBySlug",
@@ -173,7 +182,10 @@
                     "base_price": 135000,
                     "min_order": 24,
                     "image_url": "https://placehold.co/600x400?text=Kemeja+PDL+Ken+Konveksi",
-                    "recommended_fabrics": ["American Drill", "Nagata Drill"],
+                    "recommended_fabrics": [
+                      "American Drill",
+                      "Nagata Drill"
+                    ],
                     "is_featured": true
                   }
                 }
@@ -202,9 +214,11 @@
     },
     "/api/v1/fabrics": {
       "get": {
-        "tags": ["Katalog"],
+        "tags": [
+          "Katalog"
+        ],
         "summary": "Daftar bahan kain",
-        "description": "Mengembalikan seluruh bahan kain dari `seedData.json`, termasuk `price_modifier` yang dipakai kalkulator estimasi.",
+        "description": "Mengembalikan seluruh bahan kain dari katalog kanonik (`src/data/catalog.js`), termasuk `price_modifier`, `gsm`, dan rekomendasi pemakaian.",
         "operationId": "getFabrics",
         "responses": {
           "200": {
@@ -221,7 +235,11 @@
                       "id": 1,
                       "code": "american-drill",
                       "name": "American Drill",
-                      "category_suitability": ["kemeja", "celana", "seragam"],
+                      "category_suitability": [
+                        "kemeja",
+                        "celana",
+                        "seragam"
+                      ],
                       "thickness": "Sedang - Tebal",
                       "characteristics": "Kuat, tidak mudah kusut, serat diagonal rapi, cocok untuk PDL outdoor.",
                       "price_modifier": 0
@@ -230,7 +248,10 @@
                       "id": 2,
                       "code": "nagata-drill",
                       "name": "Nagata Drill",
-                      "category_suitability": ["kemeja", "seragam"],
+                      "category_suitability": [
+                        "kemeja",
+                        "seragam"
+                      ],
                       "thickness": "Sedang",
                       "characteristics": "Kadar katun lebih tinggi dibanding American Drill, lebih adem dan menyerap keringat.",
                       "price_modifier": 10000
@@ -248,9 +269,11 @@
     },
     "/api/v1/orders/estimate": {
       "post": {
-        "tags": ["Pesanan"],
+        "tags": [
+          "Pesanan"
+        ],
         "summary": "Simulasi estimasi harga & generator WhatsApp",
-        "description": "Memvalidasi input dengan Joi, mencocokkan `product_slug` dan `fabric_code` ke seed data, lalu menghitung estimasi harga indikatif. Response menyertakan `formatted_message` dan `whatsapp_url` siap kirim ke Owner. Harga bersifat estimasi, bukan penawaran final.",
+        "description": "Memvalidasi input dengan Joi, mencocokkan `product_slug` dan `fabric_code` ke katalog kanonik, lalu menghitung estimasi memakai `pricingService` yang sama dengan AI tool `calculateKonveksiQuote`. Response menyertakan rincian `quote` (diskon, biaya cetak, total, DP), `formatted_message`, dan `whatsapp_url` siap kirim ke Owner. Harga bersifat estimasi, bukan penawaran final.",
         "operationId": "calculateOrderEstimate",
         "requestBody": {
           "required": true,
@@ -344,7 +367,9 @@
     },
     "/api/v1/chat": {
       "post": {
-        "tags": ["Chat"],
+        "tags": [
+          "Chat"
+        ],
         "summary": "AI Consultant Chat (JSON + streaming SSE)",
         "description": "Endpoint konsultasi AI dengan guardrail, RAG, kalkulator, dan draft order.\n\nFormat request:\n- Wajib menyertakan salah satu dari `message` atau `messages`.\n- `history` (maks. 20 item) dipakai untuk mode `message`.\n- `messages` berisi UI messages (AI SDK) untuk mode chat modern.\n- `session_id` opsional untuk mengelompokkan riwayat chat. Jika kosong, server memakai `id`/`messageId`/header `x-session-id` atau membuat UUID.\n\nPemilihan mode response (prioritas):\n1. `stream` di body jika boolean.\n2. Query `?stream=true` atau `?stream=false`.\n3. Default: streaming bila `messages` dikirim dan tidak kosong; selain itu JSON.\n\nMode JSON:\n- Sukses mengembalikan `200` dengan `data.reply`, `sources`, `quote`, `order`, `memory_state`, dan `tool_calls`.\n- Guardrail menolak topik di luar konveksi dengan `200` dan `guardrail_rejected: true`.\n- Jika `OPENAI_API_KEY` kosong atau AI gagal, mengembalikan graceful fallback `200` dengan `is_fallback: true`.\n\nMode streaming:\n- Mengembalikan `text/event-stream` (AI SDK UI Message Stream).\n- Event utama: `start`, `data-memory`, `text-start`, `text-delta`, `text-end`, dan `finish`. Guardrail rejection juga dikirim sebagai stream teks dengan metadata guardrail.\n- Jika `OPENAI_API_KEY` kosong pada mode streaming, mengembalikan `500` dengan pesan konfigurasi.\n\nPersistensi:\n- Turn yang berhasil (JSON, fallback, guardrail, atau streaming) disimpan ke PostgreSQL `chat_history` bila `DATABASE_URL` tersedia; jika tidak, ke `src/data/chat_history.json`.\n- Field yang disimpan: `session_id`, `user_message`, `assistant_reply`, `sources_used`, `timestamp`.",
         "operationId": "handleChat",
@@ -442,7 +467,10 @@
                       },
                       "data": {
                         "reply": "Untuk kemeja PDL outdoor, saya sarankan American Drill karena kuat dan tidak mudah kusut. Untuk estimasi 24 pcs, silakan gunakan Form Simulasi Pesanan atau konfirmasi ke Owner.",
-                        "suggested_fabrics": ["american-drill", "nagata-drill"],
+                        "suggested_fabrics": [
+                          "american-drill",
+                          "nagata-drill"
+                        ],
                         "sources": [
                           "kb://ken-konveksi/katalog-bahan-kain",
                           "konveksi_calculator"
@@ -520,8 +548,13 @@
                       "is_fallback": true,
                       "data": {
                         "reply": "Asisten AI sedang memproses antrean tinggi. Sebagai panduan cepat: untuk kemeja lapangan gunakan **American/Nagata Drill**, untuk kaos distro gunakan **Cotton Combed 24s/30s**, dan untuk jaket gunakan **Taslan/Cotton Fleece**. Anda juga bisa langsung menghitung estimasi harga atau bertanya ke Owner via WhatsApp.",
-                        "suggested_fabrics": ["american-drill", "cotton-combed-24s"],
-                        "sources": ["static_fallback"]
+                        "suggested_fabrics": [
+                          "american-drill",
+                          "cotton-combed-24s"
+                        ],
+                        "sources": [
+                          "static_fallback"
+                        ]
                       }
                     }
                   },
@@ -539,7 +572,9 @@
                       "data": {
                         "reply": "Maaf, saya hanya dapat membantu konsultasi dan pemesanan konveksi Ken Konveksi.",
                         "suggested_fabrics": [],
-                        "sources": ["guardrail"],
+                        "sources": [
+                          "guardrail"
+                        ],
                         "quote": null,
                         "order": null,
                         "memory_state": null,
@@ -606,7 +641,9 @@
     },
     "/api/docs": {
       "get": {
-        "tags": ["Dokumentasi"],
+        "tags": [
+          "Dokumentasi"
+        ],
         "summary": "Swagger UI",
         "description": "Menampilkan halaman Swagger UI interaktif untuk seluruh endpoint API.",
         "operationId": "getApiDocs",
@@ -626,7 +663,9 @@
     },
     "/api/docs.json": {
       "get": {
-        "tags": ["Dokumentasi"],
+        "tags": [
+          "Dokumentasi"
+        ],
         "summary": "Spesifikasi OpenAPI mentah",
         "description": "Mengembalikan dokumen OpenAPI 3.0 dalam format JSON.",
         "operationId": "getApiDocsJson",
@@ -644,13 +683,79 @@
           }
         }
       }
+    },
+    "/api/v1/health/ready": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Readiness check (database)",
+        "description": "Memeriksa kesiapan komponen wajib. Bila `DATABASE_URL` diisi, backend menjalankan `SELECT 1` dengan timeout singkat (default 2 detik). Bila database gagal atau timeout, response bernilai `503`. Tanpa `DATABASE_URL`, mode `json-fallback` dianggap siap. OpenAI/Pinecone tidak dicek agar tidak menimbulkan biaya.",
+        "operationId": "getReadiness",
+        "responses": {
+          "200": {
+            "description": "Server siap menerima traffic.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                },
+                "example": {
+                  "status": "success",
+                  "message": "Server siap menerima traffic",
+                  "service": "ken-konveksi-backend",
+                  "version": "1.0.0",
+                  "environment": "production",
+                  "timestamp": "2026-12-04T10:28:27.036Z",
+                  "checks": {
+                    "database": {
+                      "configured": true,
+                      "mode": "postgresql",
+                      "ready": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Server belum siap karena komponen wajib gagal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                },
+                "example": {
+                  "status": "error",
+                  "message": "Server belum siap menerima traffic",
+                  "service": "ken-konveksi-backend",
+                  "version": "1.0.0",
+                  "environment": "production",
+                  "timestamp": "2026-12-04T10:28:27.036Z",
+                  "checks": {
+                    "database": {
+                      "configured": true,
+                      "mode": "postgresql",
+                      "ready": false,
+                      "error": "database timeout setelah 2000 ms"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
       "ErrorResponse": {
         "type": "object",
-        "required": ["status", "message"],
+        "required": [
+          "status",
+          "message"
+        ],
         "properties": {
           "status": {
             "type": "string",
@@ -666,7 +771,9 @@
             "items": {
               "type": "string"
             },
-            "example": ["Nama pemesan wajib diisi"]
+            "example": [
+              "Nama pemesan wajib diisi"
+            ]
           }
         }
       },
@@ -746,7 +853,10 @@
                 "properties": {
                   "mode": {
                     "type": "string",
-                    "enum": ["postgresql", "json-fallback"],
+                    "enum": [
+                      "postgresql",
+                      "json-fallback"
+                    ],
                     "example": "json-fallback"
                   },
                   "configured": {
@@ -812,7 +922,10 @@
             "items": {
               "type": "string"
             },
-            "example": ["American Drill", "Nagata Drill"]
+            "example": [
+              "American Drill",
+              "Nagata Drill"
+            ]
           },
           "is_featured": {
             "type": "boolean",
@@ -849,7 +962,11 @@
             "items": {
               "type": "string"
             },
-            "example": ["kemeja", "celana", "seragam"]
+            "example": [
+              "kemeja",
+              "celana",
+              "seragam"
+            ]
           },
           "thickness": {
             "type": "string",
@@ -867,7 +984,10 @@
       },
       "ProductListResponse": {
         "type": "object",
-        "required": ["status", "data"],
+        "required": [
+          "status",
+          "data"
+        ],
         "properties": {
           "status": {
             "type": "string",
@@ -883,7 +1003,10 @@
       },
       "ProductResponse": {
         "type": "object",
-        "required": ["status", "data"],
+        "required": [
+          "status",
+          "data"
+        ],
         "properties": {
           "status": {
             "type": "string",
@@ -896,7 +1019,10 @@
       },
       "FabricListResponse": {
         "type": "object",
-        "required": ["status", "data"],
+        "required": [
+          "status",
+          "data"
+        ],
         "properties": {
           "status": {
             "type": "string",
@@ -912,7 +1038,12 @@
       },
       "OrderEstimateRequest": {
         "type": "object",
-        "required": ["customer_name", "product_slug", "fabric_code", "quantity"],
+        "required": [
+          "customer_name",
+          "product_slug",
+          "fabric_code",
+          "quantity"
+        ],
         "properties": {
           "customer_name": {
             "type": "string",
@@ -956,7 +1087,10 @@
       },
       "OrderEstimateResponse": {
         "type": "object",
-        "required": ["status", "data"],
+        "required": [
+          "status",
+          "data"
+        ],
         "properties": {
           "status": {
             "type": "string",
@@ -1009,12 +1143,18 @@
       },
       "ChatHistoryItem": {
         "type": "object",
-        "required": ["role", "content"],
+        "required": [
+          "role",
+          "content"
+        ],
         "additionalProperties": false,
         "properties": {
           "role": {
             "type": "string",
-            "enum": ["user", "assistant"],
+            "enum": [
+              "user",
+              "assistant"
+            ],
             "example": "user"
           },
           "content": {
@@ -1025,7 +1165,9 @@
       },
       "ChatMessagePart": {
         "type": "object",
-        "required": ["type"],
+        "required": [
+          "type"
+        ],
         "additionalProperties": true,
         "properties": {
           "type": {
@@ -1036,7 +1178,9 @@
       },
       "ChatMessage": {
         "type": "object",
-        "required": ["role"],
+        "required": [
+          "role"
+        ],
         "additionalProperties": true,
         "description": "Minimal salah satu dari `parts` atau `content` harus ada.",
         "properties": {
@@ -1046,7 +1190,11 @@
           },
           "role": {
             "type": "string",
-            "enum": ["user", "assistant", "system"],
+            "enum": [
+              "user",
+              "assistant",
+              "system"
+            ],
             "example": "user"
           },
           "parts": {
@@ -1076,10 +1224,14 @@
         "type": "object",
         "anyOf": [
           {
-            "required": ["message"]
+            "required": [
+              "message"
+            ]
           },
           {
-            "required": ["messages"]
+            "required": [
+              "messages"
+            ]
           }
         ],
         "properties": {
@@ -1424,7 +1576,10 @@
                 "items": {
                   "type": "string"
                 },
-                "example": ["american-drill", "nagata-drill"]
+                "example": [
+                  "american-drill",
+                  "nagata-drill"
+                ]
               },
               "sources": {
                 "type": "array",
@@ -1457,7 +1612,11 @@
       },
       "ChatFallbackResponse": {
         "type": "object",
-        "required": ["status", "is_fallback", "data"],
+        "required": [
+          "status",
+          "is_fallback",
+          "data"
+        ],
         "properties": {
           "status": {
             "type": "string",
@@ -1469,7 +1628,11 @@
           },
           "data": {
             "type": "object",
-            "required": ["reply", "suggested_fabrics", "sources"],
+            "required": [
+              "reply",
+              "suggested_fabrics",
+              "sources"
+            ],
             "properties": {
               "reply": {
                 "type": "string",
@@ -1480,14 +1643,19 @@
                 "items": {
                   "type": "string"
                 },
-                "example": ["american-drill", "cotton-combed-24s"]
+                "example": [
+                  "american-drill",
+                  "cotton-combed-24s"
+                ]
               },
               "sources": {
                 "type": "array",
                 "items": {
                   "type": "string"
                 },
-                "example": ["static_fallback"]
+                "example": [
+                  "static_fallback"
+                ]
               }
             }
           }
@@ -1507,6 +1675,71 @@
           "message": {
             "type": "string",
             "example": "OPENAI_API_KEY belum dikonfigurasi."
+          }
+        }
+      },
+      "ReadinessResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "message",
+          "service",
+          "checks"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "success",
+              "error"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "checks": {
+            "type": "object",
+            "properties": {
+              "database": {
+                "type": "object",
+                "required": [
+                  "configured",
+                  "mode",
+                  "ready"
+                ],
+                "properties": {
+                  "configured": {
+                    "type": "boolean"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "postgresql",
+                      "json-fallback"
+                    ]
+                  },
+                  "ready": {
+                    "type": "boolean"
+                  },
+                  "error": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
           }
         }
       }

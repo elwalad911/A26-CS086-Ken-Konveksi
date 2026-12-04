@@ -1,14 +1,17 @@
-FROM node:20-alpine
+FROM node:22-alpine
 
 ENV NODE_ENV=production
 WORKDIR /app
 
 # Install dependensi produksi lebih dulu agar layer cache efisien.
-COPY package.json package-lock.json ./
+COPY --chown=node:node package.json package-lock.json ./
 RUN npm ci --omit=dev
 
-# Salin source aplikasi.
-COPY . .
+# Salin source aplikasi dengan ownership non-root.
+COPY --chown=node:node . .
+
+# Jalankan container sebagai user non-root bawaan image Node.
+USER node
 
 EXPOSE 5000
 
