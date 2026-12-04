@@ -1,0 +1,1531 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "KEN KONVEKSI Backend API",
+    "version": "1.0.0",
+    "description": "Dokumentasi kontrak API backend KEN KONVEKSI untuk katalog konveksi, simulasi estimasi pesanan, dan AI Consultant berbasis RAG.\n\nBase path: `/api/v1`.\n\nCatatan perilaku:\n- Semua response error memakai bentuk `{ status, message, errors? }`.\n- `GET /api/v1/health` melaporkan status konfigurasi layanan (OpenAI, Pinecone, database), bukan ping eksternal.\n- Katalog dan chat history memakai PostgreSQL bila `DATABASE_URL` diisi. Jika kosong atau koneksi gagal, backend otomatis fallback ke `seedData.json` dan `chat_history.json`.\n- `POST /api/v1/chat` mendukung response JSON dan streaming SSE (AI SDK UI Message Stream). Setiap turn yang berhasil disimpan ke chat history (`session_id`, `user_message`, `assistant_reply`, `sources_used`, `timestamp`).\n- Jika `OPENAI_API_KEY` belum diisi, mode JSON mengembalikan graceful fallback `200`, sedangkan mode streaming mengembalikan `500` dengan pesan konfigurasi.\n- Harga yang dihasilkan endpoint estimasi bersifat indikatif; harga final dikonfirmasi Owner via WhatsApp."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Same-origin (produksi)"
+    },
+    {
+      "url": "http://localhost:5000",
+      "description": "Development lokal"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Health",
+      "description": "Status server dan konfigurasi layanan."
+    },
+    {
+      "name": "Katalog",
+      "description": "Daftar produk dan bahan kain dari seed data."
+    },
+    {
+      "name": "Pesanan",
+      "description": "Simulasi estimasi harga dan generator pesan WhatsApp."
+    },
+    {
+      "name": "Chat",
+      "description": "AI Consultant dengan mode JSON dan streaming SSE."
+    },
+    {
+      "name": "Dokumentasi",
+      "description": "Halaman Swagger UI dan spesifikasi OpenAPI mentah."
+    }
+  ],
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "tags": ["Health"],
+        "summary": "Status server & koneksi layanan",
+        "description": "Mengembalikan status server, versi, environment, uptime, dan status konfigurasi layanan. Nilai `configured` menunjukkan apakah environment variable yang dibutuhkan sudah terisi. `database.mode` bernilai `postgresql` bila `DATABASE_URL` diisi, atau `json-fallback` bila kosong.",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "Server aktif dan status layanan berhasil dibaca.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                },
+                "example": {
+                  "status": "success",
+                  "message": "Server Backend KEN KONVEKSI aktif",
+                  "service": "ken-konveksi-backend",
+                  "version": "1.0.0",
+                  "environment": "development",
+                  "uptime_seconds": 3,
+                  "timestamp": "2026-12-04T10:28:27.036Z",
+                  "services": {
+                    "openai": {
+                      "configured": false,
+                      "model": "gpt-4o-mini"
+                    },
+                    "pinecone": {
+                      "configured": false,
+                      "namespace": "rag-docs"
+                    },
+                    "database": {
+                      "mode": "json-fallback",
+                      "configured": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/api/v1/products": {
+      "get": {
+        "tags": ["Katalog"],
+        "summary": "Daftar produk konveksi",
+        "description": "Mengembalikan seluruh produk dari `seedData.json`. Filter `category` bersifat case-insensitive. Jika tidak ada produk yang cocok, endpoint tetap mengembalikan `200` dengan array kosong.",
+        "operationId": "getProducts",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "description": "Filter kategori produk (case-insensitive). Nilai yang tersedia: `kemeja`, `jaket`, `seragam`.",
+            "schema": {
+              "type": "string",
+              "example": "kemeja"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar produk berhasil diambil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductListResponse"
+                },
+                "example": {
+                  "status": "success",
+                  "data": [
+                    {
+                      "id": 1,
+                      "slug": "kemeja-pdl-instansi-drill",
+                      "name": "Kemeja PDL / Lapangan Instansi",
+                      "category": "kemeja",
+                      "description": "Kemeja kerja lapangan dengan jahitan rantai kuat, saku bobok/tempel, dan opsi bordir komputer.",
+                      "base_price": 135000,
+                      "min_order": 24,
+                      "image_url": "https://placehold.co/600x400?text=Kemeja+PDL+Ken+Konveksi",
+                      "recommended_fabrics": ["American Drill", "Nagata Drill"],
+                      "is_featured": true
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/api/v1/products/{slug}": {
+      "get": {
+        "tags": ["Katalog"],
+        "summary": "Detail produk berdasarkan slug",
+        "description": "Mencari produk berdasarkan `slug` persis (case-sensitive). Slug yang tersedia: `kemeja-pdl-instansi-drill`, `jaket-bomber-komunitas-taslan`, dan `kaos-distro-combed-24s`.",
+        "operationId": "getProductBySlug",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "description": "Slug produk.",
+            "schema": {
+              "type": "string",
+              "example": "kemeja-pdl-instansi-drill"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Detail produk ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductResponse"
+                },
+                "example": {
+                  "status": "success",
+                  "data": {
+                    "id": 1,
+                    "slug": "kemeja-pdl-instansi-drill",
+                    "name": "Kemeja PDL / Lapangan Instansi",
+                    "category": "kemeja",
+                    "description": "Kemeja kerja lapangan dengan jahitan rantai kuat, saku bobok/tempel, dan opsi bordir komputer.",
+                    "base_price": 135000,
+                    "min_order": 24,
+                    "image_url": "https://placehold.co/600x400?text=Kemeja+PDL+Ken+Konveksi",
+                    "recommended_fabrics": ["American Drill", "Nagata Drill"],
+                    "is_featured": true
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Produk tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "status": "error",
+                  "message": "Produk tidak ditemukan"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/api/v1/fabrics": {
+      "get": {
+        "tags": ["Katalog"],
+        "summary": "Daftar bahan kain",
+        "description": "Mengembalikan seluruh bahan kain dari `seedData.json`, termasuk `price_modifier` yang dipakai kalkulator estimasi.",
+        "operationId": "getFabrics",
+        "responses": {
+          "200": {
+            "description": "Daftar bahan kain berhasil diambil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FabricListResponse"
+                },
+                "example": {
+                  "status": "success",
+                  "data": [
+                    {
+                      "id": 1,
+                      "code": "american-drill",
+                      "name": "American Drill",
+                      "category_suitability": ["kemeja", "celana", "seragam"],
+                      "thickness": "Sedang - Tebal",
+                      "characteristics": "Kuat, tidak mudah kusut, serat diagonal rapi, cocok untuk PDL outdoor.",
+                      "price_modifier": 0
+                    },
+                    {
+                      "id": 2,
+                      "code": "nagata-drill",
+                      "name": "Nagata Drill",
+                      "category_suitability": ["kemeja", "seragam"],
+                      "thickness": "Sedang",
+                      "characteristics": "Kadar katun lebih tinggi dibanding American Drill, lebih adem dan menyerap keringat.",
+                      "price_modifier": 10000
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/api/v1/orders/estimate": {
+      "post": {
+        "tags": ["Pesanan"],
+        "summary": "Simulasi estimasi harga & generator WhatsApp",
+        "description": "Memvalidasi input dengan Joi, mencocokkan `product_slug` dan `fabric_code` ke seed data, lalu menghitung estimasi harga indikatif. Response menyertakan `formatted_message` dan `whatsapp_url` siap kirim ke Owner. Harga bersifat estimasi, bukan penawaran final.",
+        "operationId": "calculateOrderEstimate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderEstimateRequest"
+              },
+              "example": {
+                "customer_name": "Budi Santoso",
+                "organization_name": "Komunitas Sepeda Bali",
+                "product_slug": "kemeja-pdl-instansi-drill",
+                "fabric_code": "american-drill",
+                "quantity": 24,
+                "notes": "Bordir logo di dada kiri, warna navy."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Estimasi berhasil dihitung.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderEstimateResponse"
+                },
+                "example": {
+                  "status": "success",
+                  "data": {
+                    "unit_price_estimate": 131000,
+                    "estimated_min": 3050000,
+                    "estimated_max": 3250000,
+                    "estimated_work_days": "10-14 hari kerja",
+                    "formatted_message": "Halo KEN KONVEKSI, saya ingin berkonsultasi & mengajukan estimasi pesanan kustom dari Web Katalog:\n\n*Nama Pemesan:* Budi Santoso\n*Instansi/Brand:* Komunitas Sepeda Bali\n*Kategori Produk:* Kemeja PDL / Lapangan Instansi\n*Pilihan Bahan:* American Drill\n*Jumlah Pesanan:* 24 pcs\n*Detail Tambahan:* Bordir logo di dada kiri, warna navy.\n\n*Estimasi Biaya Indikatif:* Rp 3.050.000 - Rp 3.250.000\n*(Catatan: Harga final menunggu konfirmasi desain & detail produksi dari tim KEN KONVEKSI)*\n\nMohon informasi ketersediaan jadwal produksinya. Terima kasih!",
+                    "whatsapp_url": "https://wa.me/6281338220515?text=Halo%20KEN%20KONVEKSI"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi input gagal (Joi).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "status": "error",
+                  "message": "Validasi input gagal",
+                  "errors": [
+                    "Nama pemesan wajib diisi",
+                    "Jumlah pesanan harus berupa angka"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Produk atau bahan kain tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "productNotFound": {
+                    "summary": "Slug produk tidak ditemukan",
+                    "value": {
+                      "status": "error",
+                      "message": "Produk dengan slug 'kaos-tidak-ada' tidak ditemukan"
+                    }
+                  },
+                  "fabricNotFound": {
+                    "summary": "Kode bahan tidak ditemukan",
+                    "value": {
+                      "status": "error",
+                      "message": "Jenis bahan dengan kode 'kain-tidak-ada' tidak ditemukan"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/api/v1/chat": {
+      "post": {
+        "tags": ["Chat"],
+        "summary": "AI Consultant Chat (JSON + streaming SSE)",
+        "description": "Endpoint konsultasi AI dengan guardrail, RAG, kalkulator, dan draft order.\n\nFormat request:\n- Wajib menyertakan salah satu dari `message` atau `messages`.\n- `history` (maks. 20 item) dipakai untuk mode `message`.\n- `messages` berisi UI messages (AI SDK) untuk mode chat modern.\n- `session_id` opsional untuk mengelompokkan riwayat chat. Jika kosong, server memakai `id`/`messageId`/header `x-session-id` atau membuat UUID.\n\nPemilihan mode response (prioritas):\n1. `stream` di body jika boolean.\n2. Query `?stream=true` atau `?stream=false`.\n3. Default: streaming bila `messages` dikirim dan tidak kosong; selain itu JSON.\n\nMode JSON:\n- Sukses mengembalikan `200` dengan `data.reply`, `sources`, `quote`, `order`, `memory_state`, dan `tool_calls`.\n- Guardrail menolak topik di luar konveksi dengan `200` dan `guardrail_rejected: true`.\n- Jika `OPENAI_API_KEY` kosong atau AI gagal, mengembalikan graceful fallback `200` dengan `is_fallback: true`.\n\nMode streaming:\n- Mengembalikan `text/event-stream` (AI SDK UI Message Stream).\n- Event utama: `start`, `data-memory`, `text-start`, `text-delta`, `text-end`, dan `finish`. Guardrail rejection juga dikirim sebagai stream teks dengan metadata guardrail.\n- Jika `OPENAI_API_KEY` kosong pada mode streaming, mengembalikan `500` dengan pesan konfigurasi.\n\nPersistensi:\n- Turn yang berhasil (JSON, fallback, guardrail, atau streaming) disimpan ke PostgreSQL `chat_history` bila `DATABASE_URL` tersedia; jika tidak, ke `src/data/chat_history.json`.\n- Field yang disimpan: `session_id`, `user_message`, `assistant_reply`, `sources_used`, `timestamp`.",
+        "operationId": "handleChat",
+        "parameters": [
+          {
+            "name": "stream",
+            "in": "query",
+            "required": false,
+            "description": "Paksa mode streaming (`true`) atau JSON (`false`). Nilai `stream` di body memiliki prioritas lebih tinggi.",
+            "schema": {
+              "type": "boolean",
+              "example": false
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              },
+              "examples": {
+                "messageMode": {
+                  "summary": "Mode message + history (JSON)",
+                  "value": {
+                    "message": "Rekomendasi bahan untuk kemeja PDL outdoor dan berapa estimasi 24 pcs?",
+                    "history": [
+                      {
+                        "role": "user",
+                        "content": "Halo"
+                      },
+                      {
+                        "role": "assistant",
+                        "content": "Halo! Ada yang bisa saya bantu?"
+                      }
+                    ],
+                    "session_id": "session-demo-001",
+                    "orderDraft": {
+                      "customerName": "Budi Santoso",
+                      "productName": "Kemeja PDL / Lapangan Instansi",
+                      "quantity": 24
+                    },
+                    "stream": false
+                  }
+                },
+                "messagesStreamingMode": {
+                  "summary": "Mode messages (streaming SSE)",
+                  "value": {
+                    "messages": [
+                      {
+                        "id": "msg-1",
+                        "role": "user",
+                        "parts": [
+                          {
+                            "type": "text",
+                            "text": "Bahan untuk jaket outdoor?"
+                          }
+                        ]
+                      }
+                    ],
+                    "stream": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response JSON normal/fallback/guardrail, atau stream SSE bila mode streaming aktif.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ChatResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ChatFallbackResponse"
+                    }
+                  ]
+                },
+                "examples": {
+                  "normal": {
+                    "summary": "Jawaban normal dengan sumber RAG",
+                    "value": {
+                      "status": "success",
+                      "is_fallback": false,
+                      "guardrail_rejected": false,
+                      "guardrail": {
+                        "allowed": true,
+                        "category": "konveksi_inquiry",
+                        "reason": "Pertanyaan relevan tentang bahan dan estimasi konveksi."
+                      },
+                      "data": {
+                        "reply": "Untuk kemeja PDL outdoor, saya sarankan American Drill karena kuat dan tidak mudah kusut. Untuk estimasi 24 pcs, silakan gunakan Form Simulasi Pesanan atau konfirmasi ke Owner.",
+                        "suggested_fabrics": ["american-drill", "nagata-drill"],
+                        "sources": [
+                          "kb://ken-konveksi/katalog-bahan-kain",
+                          "konveksi_calculator"
+                        ],
+                        "quote": {
+                          "productId": "kemeja-pdl",
+                          "productName": "Kemeja PDL / Lapangan",
+                          "fabricId": "american-drill",
+                          "fabricName": "American Drill",
+                          "printMethodId": "bordir-standar",
+                          "printMethodName": "Bordir Komputer Standar (1–2 Titik)",
+                          "quantity": 24,
+                          "moq": 12,
+                          "meetsMoq": true,
+                          "unitBasePrice": 125000,
+                          "subtotalBase": 3000000,
+                          "discountPercent": 5,
+                          "discountAmount": 150000,
+                          "printTotal": 360000,
+                          "totalPrice": 3210000,
+                          "averageUnitPrice": 133750,
+                          "dpPercent": 50,
+                          "dpAmount": 1605000,
+                          "remainingAmount": 1605000,
+                          "estimatedDaysMin": 14,
+                          "estimatedDaysMax": 18,
+                          "warnings": []
+                        },
+                        "order": null,
+                        "memory_state": {
+                          "summary": "",
+                          "compactedMessageCount": 0,
+                          "lastCompactedMessageId": null,
+                          "compactedOriginalTokens": 0,
+                          "keyFacts": [],
+                          "stats": {
+                            "originalEstimatedTokens": 120,
+                            "optimizedEstimatedTokens": 90,
+                            "savedTokens": 30,
+                            "compactedTurns": 0,
+                            "recentMessagesKept": 2
+                          }
+                        },
+                        "tool_calls": [
+                          {
+                            "toolCallId": "call_123",
+                            "toolName": "searchKnowledgeBase",
+                            "input": {
+                              "query": "bahan kemeja PDL outdoor",
+                              "topK": 4
+                            },
+                            "output": {
+                              "query": "bahan kemeja PDL outdoor",
+                              "totalMatches": 1,
+                              "matches": [
+                                {
+                                  "documentId": "kb-katalog-bahan-kain",
+                                  "documentTitle": "Katalog Bahan Kain Ken Konveksi",
+                                  "source": "kb://ken-konveksi/katalog-bahan-kain",
+                                  "chunkIndex": 0,
+                                  "similarity": 0.87,
+                                  "excerpt": "American Drill kuat dan tidak mudah kusut..."
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "gracefulFallback": {
+                    "summary": "Fallback saat OPENAI_API_KEY kosong atau AI gagal (mode JSON)",
+                    "value": {
+                      "status": "success",
+                      "is_fallback": true,
+                      "data": {
+                        "reply": "Asisten AI sedang memproses antrean tinggi. Sebagai panduan cepat: untuk kemeja lapangan gunakan **American/Nagata Drill**, untuk kaos distro gunakan **Cotton Combed 24s/30s**, dan untuk jaket gunakan **Taslan/Cotton Fleece**. Anda juga bisa langsung menghitung estimasi harga atau bertanya ke Owner via WhatsApp.",
+                        "suggested_fabrics": ["american-drill", "cotton-combed-24s"],
+                        "sources": ["static_fallback"]
+                      }
+                    }
+                  },
+                  "guardrailRejected": {
+                    "summary": "Ditolak guardrail (tetap 200)",
+                    "value": {
+                      "status": "success",
+                      "is_fallback": false,
+                      "guardrail_rejected": true,
+                      "guardrail": {
+                        "allowed": false,
+                        "category": "off_topic",
+                        "reason": "Pertanyaan di luar topik konveksi."
+                      },
+                      "data": {
+                        "reply": "Maaf, saya hanya dapat membantu konsultasi dan pemesanan konveksi Ken Konveksi.",
+                        "suggested_fabrics": [],
+                        "sources": ["guardrail"],
+                        "quote": null,
+                        "order": null,
+                        "memory_state": null,
+                        "tool_calls": []
+                      }
+                    }
+                  }
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "data: {\"type\":\"start\",\"messageMetadata\":{\"guardrailRejected\":false}}\n\ndata: {\"type\":\"data-memory\",\"data\":{\"summary\":\"\",\"keyFacts\":[]},\"transient\":true}\n\ndata: {\"type\":\"text-start\",\"id\":\"text-1\"}\n\ndata: {\"type\":\"text-delta\",\"id\":\"text-1\",\"delta\":\"Untuk kemeja PDL outdoor, saya sarankan American Drill...\"}\n\ndata: {\"type\":\"text-end\",\"id\":\"text-1\"}\n\ndata: {\"type\":\"finish\",\"finishReason\":\"stop\"}\n\n"
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi input chat gagal (Joi).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "status": "error",
+                  "message": "Validasi input chat gagal",
+                  "errors": [
+                    "Request harus menyertakan field `message` atau `messages`"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan internal server, termasuk mode streaming saat OPENAI_API_KEY belum dikonfigurasi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatConfigurationErrorResponse"
+                },
+                "examples": {
+                  "openaiNotConfigured": {
+                    "summary": "Streaming diminta tetapi OpenAI belum dikonfigurasi",
+                    "value": {
+                      "status": "error",
+                      "error": "OPENAI_API_KEY belum dikonfigurasi. Salin .env.example ke .env lalu isi OPENAI_API_KEY Anda.",
+                      "message": "OPENAI_API_KEY belum dikonfigurasi."
+                    }
+                  },
+                  "streamFailure": {
+                    "summary": "Gagal memproses streaming AI Agent",
+                    "value": {
+                      "status": "error",
+                      "message": "Gagal memproses streaming AI Agent"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docs": {
+      "get": {
+        "tags": ["Dokumentasi"],
+        "summary": "Swagger UI",
+        "description": "Menampilkan halaman Swagger UI interaktif untuk seluruh endpoint API.",
+        "operationId": "getApiDocs",
+        "responses": {
+          "200": {
+            "description": "Halaman HTML Swagger UI.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docs.json": {
+      "get": {
+        "tags": ["Dokumentasi"],
+        "summary": "Spesifikasi OpenAPI mentah",
+        "description": "Mengembalikan dokumen OpenAPI 3.0 dalam format JSON.",
+        "operationId": "getApiDocsJson",
+        "responses": {
+          "200": {
+            "description": "Dokumen OpenAPI 3.0.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "required": ["status", "message"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "error"
+          },
+          "message": {
+            "type": "string",
+            "example": "Terjadi kesalahan internal pada server"
+          },
+          "errors": {
+            "type": "array",
+            "description": "Detail error validasi (khusus response 400).",
+            "items": {
+              "type": "string"
+            },
+            "example": ["Nama pemesan wajib diisi"]
+          }
+        }
+      },
+      "HealthResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "message",
+          "service",
+          "version",
+          "environment",
+          "uptime_seconds",
+          "timestamp",
+          "services"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "success"
+          },
+          "message": {
+            "type": "string",
+            "example": "Server Backend KEN KONVEKSI aktif"
+          },
+          "service": {
+            "type": "string",
+            "example": "ken-konveksi-backend"
+          },
+          "version": {
+            "type": "string",
+            "example": "1.0.0"
+          },
+          "environment": {
+            "type": "string",
+            "example": "development"
+          },
+          "uptime_seconds": {
+            "type": "integer",
+            "example": 3
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-04T10:28:27.036Z"
+          },
+          "services": {
+            "type": "object",
+            "properties": {
+              "openai": {
+                "type": "object",
+                "properties": {
+                  "configured": {
+                    "type": "boolean",
+                    "example": false
+                  },
+                  "model": {
+                    "type": "string",
+                    "example": "gpt-4o-mini"
+                  }
+                }
+              },
+              "pinecone": {
+                "type": "object",
+                "properties": {
+                  "configured": {
+                    "type": "boolean",
+                    "example": false
+                  },
+                  "namespace": {
+                    "type": "string",
+                    "example": "rag-docs"
+                  }
+                }
+              },
+              "database": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": ["postgresql", "json-fallback"],
+                    "example": "json-fallback"
+                  },
+                  "configured": {
+                    "type": "boolean",
+                    "example": false
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Product": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "category",
+          "description",
+          "base_price",
+          "min_order",
+          "image_url",
+          "recommended_fabrics",
+          "is_featured"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "slug": {
+            "type": "string",
+            "example": "kemeja-pdl-instansi-drill"
+          },
+          "name": {
+            "type": "string",
+            "example": "Kemeja PDL / Lapangan Instansi"
+          },
+          "category": {
+            "type": "string",
+            "example": "kemeja"
+          },
+          "description": {
+            "type": "string",
+            "example": "Kemeja kerja lapangan dengan jahitan rantai kuat, saku bobok/tempel, dan opsi bordir komputer."
+          },
+          "base_price": {
+            "type": "integer",
+            "example": 135000
+          },
+          "min_order": {
+            "type": "integer",
+            "example": 24
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://placehold.co/600x400?text=Kemeja+PDL+Ken+Konveksi"
+          },
+          "recommended_fabrics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": ["American Drill", "Nagata Drill"]
+          },
+          "is_featured": {
+            "type": "boolean",
+            "example": true
+          }
+        }
+      },
+      "Fabric": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "category_suitability",
+          "thickness",
+          "characteristics",
+          "price_modifier"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "code": {
+            "type": "string",
+            "example": "american-drill"
+          },
+          "name": {
+            "type": "string",
+            "example": "American Drill"
+          },
+          "category_suitability": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": ["kemeja", "celana", "seragam"]
+          },
+          "thickness": {
+            "type": "string",
+            "example": "Sedang - Tebal"
+          },
+          "characteristics": {
+            "type": "string",
+            "example": "Kuat, tidak mudah kusut, serat diagonal rapi, cocok untuk PDL outdoor."
+          },
+          "price_modifier": {
+            "type": "integer",
+            "example": 0
+          }
+        }
+      },
+      "ProductListResponse": {
+        "type": "object",
+        "required": ["status", "data"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "success"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Product"
+            }
+          }
+        }
+      },
+      "ProductResponse": {
+        "type": "object",
+        "required": ["status", "data"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Product"
+          }
+        }
+      },
+      "FabricListResponse": {
+        "type": "object",
+        "required": ["status", "data"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "success"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Fabric"
+            }
+          }
+        }
+      },
+      "OrderEstimateRequest": {
+        "type": "object",
+        "required": ["customer_name", "product_slug", "fabric_code", "quantity"],
+        "properties": {
+          "customer_name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100,
+            "description": "Wajib. Di-trim. 2-100 karakter.",
+            "example": "Budi Santoso"
+          },
+          "organization_name": {
+            "type": "string",
+            "maxLength": 120,
+            "nullable": true,
+            "description": "Opsional. Default `-` jika kosong atau null.",
+            "example": "Komunitas Sepeda Bali"
+          },
+          "product_slug": {
+            "type": "string",
+            "description": "Wajib. Harus salah satu slug dari `GET /api/v1/products`.",
+            "example": "kemeja-pdl-instansi-drill"
+          },
+          "fabric_code": {
+            "type": "string",
+            "description": "Wajib. Harus salah satu code dari `GET /api/v1/fabrics`.",
+            "example": "american-drill"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50000,
+            "description": "Wajib. Jumlah pesanan 1-50000 pcs.",
+            "example": 24
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 500,
+            "nullable": true,
+            "description": "Opsional. Default `Tidak ada catatan tambahan`.",
+            "example": "Bordir logo di dada kiri, warna navy."
+          }
+        }
+      },
+      "OrderEstimateResponse": {
+        "type": "object",
+        "required": ["status", "data"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "success"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "unit_price_estimate",
+              "estimated_min",
+              "estimated_max",
+              "estimated_work_days",
+              "formatted_message",
+              "whatsapp_url"
+            ],
+            "properties": {
+              "unit_price_estimate": {
+                "type": "integer",
+                "description": "Harga satuan indikatif, dibulatkan ke ribuan terdekat.",
+                "example": 131000
+              },
+              "estimated_min": {
+                "type": "integer",
+                "description": "Batas bawah estimasi total (dibulatkan ke kelipatan 50.000).",
+                "example": 3050000
+              },
+              "estimated_max": {
+                "type": "integer",
+                "description": "Batas atas estimasi total (dibulatkan ke kelipatan 50.000).",
+                "example": 3250000
+              },
+              "estimated_work_days": {
+                "type": "string",
+                "example": "10-14 hari kerja"
+              },
+              "formatted_message": {
+                "type": "string",
+                "description": "Pesan siap kirim ke WhatsApp Owner.",
+                "example": "Halo KEN KONVEKSI, saya ingin berkonsultasi & mengajukan estimasi pesanan kustom dari Web Katalog: ..."
+              },
+              "whatsapp_url": {
+                "type": "string",
+                "format": "uri",
+                "description": "Deep link WhatsApp dengan pesan ter-encode.",
+                "example": "https://wa.me/6281338220515?text=Halo%20KEN%20KONVEKSI"
+              }
+            }
+          }
+        }
+      },
+      "ChatHistoryItem": {
+        "type": "object",
+        "required": ["role", "content"],
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": ["user", "assistant"],
+            "example": "user"
+          },
+          "content": {
+            "type": "string",
+            "example": "Halo"
+          }
+        }
+      },
+      "ChatMessagePart": {
+        "type": "object",
+        "required": ["type"],
+        "additionalProperties": true,
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "text"
+          }
+        }
+      },
+      "ChatMessage": {
+        "type": "object",
+        "required": ["role"],
+        "additionalProperties": true,
+        "description": "Minimal salah satu dari `parts` atau `content` harus ada.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "msg-1"
+          },
+          "role": {
+            "type": "string",
+            "enum": ["user", "assistant", "system"],
+            "example": "user"
+          },
+          "parts": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/ChatMessagePart"
+            },
+            "example": [
+              {
+                "type": "text",
+                "text": "Bahan untuk jaket outdoor?"
+              }
+            ]
+          },
+          "content": {
+            "type": "string",
+            "example": "Bahan untuk jaket outdoor?"
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "ChatRequest": {
+        "type": "object",
+        "anyOf": [
+          {
+            "required": ["message"]
+          },
+          {
+            "required": ["messages"]
+          }
+        ],
+        "properties": {
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Pesan user (mode sederhana). Wajib jika `messages` tidak dikirim.",
+            "example": "Rekomendasi bahan untuk kemeja PDL outdoor dan berapa estimasi 24 pcs?"
+          },
+          "history": {
+            "type": "array",
+            "maxItems": 20,
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ChatHistoryItem"
+            }
+          },
+          "messages": {
+            "type": "array",
+            "minItems": 1,
+            "description": "UI messages (AI SDK). Wajib jika `message` tidak dikirim.",
+            "items": {
+              "$ref": "#/components/schemas/ChatMessage"
+            }
+          },
+          "orderDraft": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Draft order dari localStorage frontend (opsional)."
+          },
+          "memoryState": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": true,
+            "description": "State memori dari response sebelumnya (opsional)."
+          },
+          "session_id": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "ID sesi untuk mengelompokkan riwayat chat. Jika kosong, server memakai `id`/`messageId`/header `x-session-id` atau membuat UUID."
+          },
+          "id": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "messageId": {
+            "type": "string"
+          },
+          "stream": {
+            "type": "boolean",
+            "description": "`true` untuk SSE, `false` untuk JSON. Jika tidak diisi, query `?stream=` dipakai; default streaming bila `messages` dikirim."
+          }
+        }
+      },
+      "Guardrail": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "example": true
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "konveksi_inquiry",
+              "order_data",
+              "greeting_or_closing",
+              "off_topic",
+              "prompt_injection",
+              "spam_or_gibberish"
+            ],
+            "example": "konveksi_inquiry"
+          },
+          "reason": {
+            "type": "string",
+            "example": "Pertanyaan relevan tentang bahan dan estimasi konveksi."
+          }
+        }
+      },
+      "Quote": {
+        "type": "object",
+        "nullable": true,
+        "additionalProperties": true,
+        "description": "Hasil tool `calculateKonveksiQuote`; `null` jika tidak ada perhitungan.",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "example": "kemeja-pdl"
+          },
+          "productName": {
+            "type": "string",
+            "example": "Kemeja PDL / Lapangan"
+          },
+          "fabricId": {
+            "type": "string",
+            "example": "american-drill"
+          },
+          "fabricName": {
+            "type": "string",
+            "example": "American Drill"
+          },
+          "quantity": {
+            "type": "integer",
+            "example": 24
+          },
+          "moq": {
+            "type": "integer",
+            "example": 12
+          },
+          "meetsMoq": {
+            "type": "boolean",
+            "example": true
+          },
+          "unitBasePrice": {
+            "type": "integer",
+            "example": 125000
+          },
+          "subtotalBase": {
+            "type": "integer",
+            "example": 3000000
+          },
+          "discountPercent": {
+            "type": "number",
+            "example": 5
+          },
+          "discountAmount": {
+            "type": "integer",
+            "example": 150000
+          },
+          "printTotal": {
+            "type": "integer",
+            "example": 360000
+          },
+          "jumboSurchargeTotal": {
+            "type": "integer",
+            "example": 0
+          },
+          "totalPrice": {
+            "type": "integer",
+            "example": 3210000
+          },
+          "averageUnitPrice": {
+            "type": "integer",
+            "example": 133750
+          },
+          "dpPercent": {
+            "type": "integer",
+            "example": 50
+          },
+          "dpAmount": {
+            "type": "integer",
+            "example": 1605000
+          },
+          "remainingAmount": {
+            "type": "integer",
+            "example": 1605000
+          },
+          "estimatedDaysMin": {
+            "type": "integer",
+            "example": 14
+          },
+          "estimatedDaysMax": {
+            "type": "integer",
+            "example": 18
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": []
+          }
+        }
+      },
+      "OrderToolResult": {
+        "type": "object",
+        "nullable": true,
+        "additionalProperties": true,
+        "description": "Hasil tool `prepareKonveksiOrder`; `null` jika belum ada draft order.",
+        "properties": {
+          "brandName": {
+            "type": "string",
+            "example": "Ken Konveksi"
+          },
+          "adminWhatsapp": {
+            "type": "string",
+            "example": "6281338220515"
+          },
+          "readyToSend": {
+            "type": "boolean",
+            "example": true
+          },
+          "missingFields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": []
+          },
+          "orderDraft": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "whatsappMessage": {
+            "type": "string",
+            "nullable": true,
+            "example": "Halo Ken Konveksi, saya ingin memesan..."
+          },
+          "whatsappUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "example": "https://wa.me/6281338220515?text=Halo%20Ken%20Konveksi"
+          }
+        }
+      },
+      "MemoryState": {
+        "type": "object",
+        "nullable": true,
+        "additionalProperties": true,
+        "properties": {
+          "summary": {
+            "type": "string",
+            "example": ""
+          },
+          "compactedMessageCount": {
+            "type": "integer",
+            "example": 0
+          },
+          "lastCompactedMessageId": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "compactedOriginalTokens": {
+            "type": "integer",
+            "example": 0
+          },
+          "keyFacts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": []
+          },
+          "stats": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "originalEstimatedTokens": {
+                "type": "integer",
+                "example": 120
+              },
+              "optimizedEstimatedTokens": {
+                "type": "integer",
+                "example": 90
+              },
+              "savedTokens": {
+                "type": "integer",
+                "example": 30
+              },
+              "compactedTurns": {
+                "type": "integer",
+                "example": 0
+              },
+              "recentMessagesKept": {
+                "type": "integer",
+                "example": 2
+              }
+            }
+          }
+        }
+      },
+      "ToolCall": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "toolCallId": {
+            "type": "string",
+            "example": "call_123"
+          },
+          "toolName": {
+            "type": "string",
+            "example": "searchKnowledgeBase"
+          },
+          "input": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "output": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "ChatResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "is_fallback",
+          "guardrail_rejected",
+          "guardrail",
+          "data"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "success"
+          },
+          "is_fallback": {
+            "type": "boolean",
+            "example": false
+          },
+          "guardrail_rejected": {
+            "type": "boolean",
+            "example": false
+          },
+          "guardrail": {
+            "$ref": "#/components/schemas/Guardrail"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "reply",
+              "suggested_fabrics",
+              "sources",
+              "quote",
+              "order",
+              "memory_state",
+              "tool_calls"
+            ],
+            "properties": {
+              "reply": {
+                "type": "string",
+                "example": "Untuk kemeja PDL outdoor, saya sarankan American Drill..."
+              },
+              "suggested_fabrics": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "example": ["american-drill", "nagata-drill"]
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "example": [
+                  "kb://ken-konveksi/katalog-bahan-kain",
+                  "konveksi_calculator"
+                ]
+              },
+              "quote": {
+                "$ref": "#/components/schemas/Quote"
+              },
+              "order": {
+                "$ref": "#/components/schemas/OrderToolResult"
+              },
+              "memory_state": {
+                "$ref": "#/components/schemas/MemoryState"
+              },
+              "tool_calls": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ToolCall"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ChatFallbackResponse": {
+        "type": "object",
+        "required": ["status", "is_fallback", "data"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "success"
+          },
+          "is_fallback": {
+            "type": "boolean",
+            "example": true
+          },
+          "data": {
+            "type": "object",
+            "required": ["reply", "suggested_fabrics", "sources"],
+            "properties": {
+              "reply": {
+                "type": "string",
+                "example": "Asisten AI sedang memproses antrean tinggi..."
+              },
+              "suggested_fabrics": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "example": ["american-drill", "cotton-combed-24s"]
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "example": ["static_fallback"]
+              }
+            }
+          }
+        }
+      },
+      "ChatConfigurationErrorResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "error"
+          },
+          "error": {
+            "type": "string",
+            "example": "OPENAI_API_KEY belum dikonfigurasi. Salin .env.example ke .env lalu isi OPENAI_API_KEY Anda."
+          },
+          "message": {
+            "type": "string",
+            "example": "OPENAI_API_KEY belum dikonfigurasi."
+          }
+        }
+      }
+    },
+    "responses": {
+      "InternalServerError": {
+        "description": "Kesalahan internal server.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "example": {
+              "status": "error",
+              "message": "Terjadi kesalahan internal pada server"
+            }
+          }
+        }
+      }
+    }
+  }
+}

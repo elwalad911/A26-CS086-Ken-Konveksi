@@ -1,0 +1,15 @@
+node_modules
+npm-debug.log*
+.env
+.env.*
+!.env.example
+coverage
+tests
+.git
+.gitignore
+.DS_Store
+Thumbs.db
+Dockerfile
+.dockerignore
+src/data/chat_history.json
+src/data/*.tmp

@@ -330,12 +330,15 @@ class PineconeVectorStore {
     const createdAt = new Date().toISOString();
     const title = input.title.trim();
     const source = input.source.trim() || `doc://${id}`;
+    const extraMetadata =
+      input.metadata && typeof input.metadata === 'object' ? input.metadata : {};
 
     if (mode.kind === 'vector') {
       const records = parts.map((content, chunkIndex) => ({
         id: `${id}::chunk-${chunkIndex}`,
         values: embeddings[chunkIndex],
         metadata: {
+          ...extraMetadata,
           documentId: id,
           documentTitle: title,
           source,
@@ -351,6 +354,8 @@ class PineconeVectorStore {
       }
     } else {
       const documents = parts.map((content, chunkIndex) => {
+        // Index dokumen memakai skema field tetap, jadi metadata tambahan
+        // (mis. category/tags) hanya disertakan pada index vektor.
         const doc = {
           _id: `${id}::chunk-${chunkIndex}`,
           documentId: id,
