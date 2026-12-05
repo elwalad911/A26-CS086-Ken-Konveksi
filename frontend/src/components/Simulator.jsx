@@ -1,8 +1,15 @@
 import { useEffect, useState } from 'react'
-import { ChevronDown, Check, Copy, MessageCircle, Minus, Plus, Upload } from 'lucide-react'
+import { Check, ChevronDown, Copy, Loader2, MessageCircle, Minus, Plus, Upload } from 'lucide-react'
 import { Container, Eyebrow, Heading } from './ui'
-import { COLORS, DEFAULT_QTY, MATERIAL_INFO, MIN_ORDER, PRINT_OPTIONS, PRODUCTS, SIZES } from '../data'
-import { estimate, rupiah, span, waLink } from '../lib/estimate'
+import { COLORS, DEFAULT_QTY, SIZES } from '../data'
+import { useCatalog } from '../context/CatalogContext'
+import { estimateOrder } from '../lib/api'
+import {
+  buildFallbackMessage,
+  fallbackQuote,
+  rupiah,
+  waLink,
+} from '../lib/estimate'
 
 const Label = ({ children }) => <span className="mono-label block">{children}</span>
 
@@ -17,37 +24,149 @@ function Select({ value, onChange, children }) {
   )
 }
 
-export default function Simulator({ productId, onProduct }) {
-  const product = PRODUCTS.find((p) => p.id === productId)
-  const [printIdx, setPrintIdx] = useState(1)
+export default function Simulator({ productSlug, onProduct }) {
+  const { products, getProduct } = useCatalog()
+  const product = getProduct(productSlug) || products[0] || null
+
+  const [customerName, setCustomerName] = useState('')
+  const [organizationName, setOrganizationName] = useState('')
+  const [fabricCode, setFabricCode] = useState('')
   const [color, setColor] = useState('Hitam')
   const [file, setFile] = useState('')
   const [note, setNote] = useState('')
   const [qty, setQty] = useState(DEFAULT_QTY)
+  const [quote, setQuote] = useState(null)
+  const [quoteError, setQuoteError] = useState('')
+  const [loadingQuote, setLoadingQuote] = useState(false)
   const [copied, setCopied] = useState(false)
 
-  const print = PRINT_OPTIONS[printIdx]
-  const est = estimate(product, print, qty)
-  const tooFew = est.total < MIN_ORDER
-  const bump = (s, d) => setQty((q) => ({ ...q, [s]: Math.max(0, q[s] + d) }))
+  useEffect(() => {
+    if (!product) return
+    setFabricCode(product.compatible_fabrics[0] ?? '')
+    setQuote(null)
+    setQuoteError('')
+  }, [product?.slug])
 
-  useEffect(() => { if (copied) { const t = setTimeout(() => setCopied(false), 2000); return () => clearTimeout(t) } }, [copied])
+  const total = Object.values(qty).reduce((sum, value) => sum + value, 0)
+  const tooFew = Boolean(product) && total < product.min_order
+  const bump = (size, delta) =>
+    setQty((current) => ({ ...current, [size]: Math.max(0, current[size] + delta) }))
 
-  const message = [
-    'Halo Owner Ken Konveksi, saya ingin pesan:',
-    `Produk: ${product.name} (${product.id})`,
-    `Bahan: ${product.material}`,
-    `Sablon/bordir: ${print.short}`,
-    `Warna: ${color}`,
-    `Ukuran: ${SIZES.filter((s) => qty[s]).map((s) => `${s} ${qty[s]}`).join(', ') || '-'}`,
-    `Total: ${est.total} pcs`,
-    est.contact ? 'Estimasi: mohon dihitungkan' : `Estimasi: ${span(est.totalMin, est.totalMax)} (perkiraan)`,
-    file && `File desain: ${file} (akan saya lampirkan di chat)`,
-    note && `Catatan: ${note}`,
-  ].filter(Boolean).join('\n')
+  const notes = [note.trim(), file && `File desain: ${file}`]
+    .filter(Boolean)
+    .join(' ')
+
+  // Estimasi selalu dihitung server (pricingService) dengan debounce singkat.
+  useEffect(() => {
+    if (!product || !fabricCode || total < 1) {
+      setQuote(null)
+      setLoadingQuote(false)
+      return undefined
+    }
+
+    let cancelled = false
+    setLoadingQuote(true)
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const data = await estimateOrder({
+          customer_name: customerName.trim() || 'Calon Pelanggan',
+          organization_name: organizationName.trim() || undefined,
+          product_slug: product.slug,
+          fabric_code: fabricCode,
+          quantity: total,
+          notes: notes || undefined,
+        })
+
+        if (cancelled) return
+        setQuote({
+          ...data.quote,
+          formatted_message: data.formatted_message,
+          whatsapp_url: data.whatsapp_url,
+          estimated_total: data.estimated_total,
+          estimated_work_days: data.estimated_work_days,
+          online: true,
+        })
+        setQuoteError('')
+      } catch (error) {
+        if (cancelled) return
+        const localQuote = fallbackQuote(product, fabricCode, total)
+        const fabricName =
+          product.materials.find((material) => material.code === fabricCode)?.name ?? fabricCode
+        setQuote({
+          ...localQuote,
+          formatted_message: buildFallbackMessage({
+            customerName,
+            organizationName,
+            product,
+            fabricName,
+            quantity: total,
+            notes,
+            quote: localQuote,
+          }),
+          whatsapp_url: waLink(
+            buildFallbackMessage({
+              customerName,
+              organizationName,
+              product,
+              fabricName,
+              quantity: total,
+              notes,
+              quote: localQuote,
+            }),
+          ),
+          online: false,
+        })
+        setQuoteError(
+          error?.message
+            ? `Server estimasi tidak tersedia (${error.message}). Sementara memakai hitungan lokal.`
+            : 'Server estimasi tidak tersedia. Sementara memakai hitungan lokal.',
+        )
+      } finally {
+        if (!cancelled) setLoadingQuote(false)
+      }
+    }, 450)
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [product, fabricCode, total, customerName, organizationName, notes])
+
+  useEffect(() => {
+    if (!copied) return undefined
+    const timer = window.setTimeout(() => setCopied(false), 2000)
+    return () => window.clearTimeout(timer)
+  }, [copied])
+
+  const fabricName =
+    product?.materials.find((material) => material.code === fabricCode)?.name ?? fabricCode
+  const printName = quote?.printMethodName ?? 'Dihitung server'
+  const message = quote?.formatted_message ?? ''
+  const whatsappUrl = quote?.whatsapp_url ?? (message ? waLink(message) : undefined)
+  const disabled = !quote || tooFew || loadingQuote
 
   const copy = async () => {
-    try { await navigator.clipboard.writeText(message); setCopied(true) } catch { window.prompt('Salin pesan ini:', message) }
+    if (!message) return
+    try {
+      await navigator.clipboard.writeText(message)
+      setCopied(true)
+    } catch {
+      window.prompt('Salin pesan ini:', message)
+    }
+  }
+
+  if (!product) {
+    return (
+      <section id="simulasi" className="scroll-mt-24 py-24">
+        <Container>
+          <div className="animate-pulse border border-ink bg-surface p-8">
+            <div className="h-6 w-1/3 bg-rule" />
+            <div className="mt-4 h-40 w-full bg-rule" />
+          </div>
+        </Container>
+      </section>
+    )
   }
 
   return (
@@ -67,27 +186,56 @@ export default function Simulator({ productId, onProduct }) {
           {/* Form */}
           <div className="space-y-7 bg-surface p-8">
             <div className="grid gap-6 sm:grid-cols-2">
+              <label><Label>Nama pemesan *</Label>
+                <input
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Nama lengkap"
+                  className="mt-2 w-full border-b border-ink bg-transparent py-2 text-[13px] outline-none placeholder:text-subtle"
+                />
+              </label>
+              <label><Label>Instansi / brand (opsional)</Label>
+                <input
+                  value={organizationName}
+                  onChange={(e) => setOrganizationName(e.target.value)}
+                  placeholder="Nama komunitas / perusahaan"
+                  className="mt-2 w-full border-b border-ink bg-transparent py-2 text-[13px] outline-none placeholder:text-subtle"
+                />
+              </label>
+            </div>
+
+            <div className="grid gap-6 sm:grid-cols-2">
               <label><Label>Produk *</Label>
-                <Select value={productId} onChange={onProduct}>
-                  {PRODUCTS.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.id})</option>)}
+                <Select value={product.slug} onChange={onProduct}>
+                  {products.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
                 </Select>
               </label>
               <label><Label>Bahan *</Label>
-                <Select value={product.material} onChange={() => {}}><option>{product.material}</option></Select>
-              </label>
-            </div>
-            <p className="-mt-3 max-w-[420px] text-[11px] leading-relaxed text-muted">{MATERIAL_INFO[product.material]}</p>
-
-            <div className="grid gap-6 sm:grid-cols-2">
-              <label><Label>Sablon / bordir</Label>
-                <Select value={printIdx} onChange={(v) => setPrintIdx(Number(v))}>
-                  {PRINT_OPTIONS.map((o, i) => <option key={o.label} value={i}>{o.label}{o.extra ? `  (+${rupiah(o.extra)})` : ''}</option>)}
+                <Select value={fabricCode} onChange={setFabricCode}>
+                  {product.materials.map((material) => (
+                    <option key={material.code} value={material.code}>
+                      {material.name}{material.price ? ` - ${rupiah(material.price)}` : ''}
+                    </option>
+                  ))}
                 </Select>
               </label>
+            </div>
+            <p className="-mt-3 max-w-[520px] text-[11px] leading-relaxed text-muted">
+              {product.materials.find((material) => material.code === fabricCode)?.characteristics || product.description}
+            </p>
+
+            <div className="grid gap-6 sm:grid-cols-2">
+              <div>
+                <Label>Metode cetak (dari katalog)</Label>
+                <div className="mt-2 flex items-center justify-between gap-3 border-b border-ink py-2 text-[13px]">
+                  <span className="truncate">{printName}</span>
+                  {loadingQuote && <Loader2 size={13} className="animate-spin text-muted" />}
+                </div>
+              </div>
               <label className="relative block"><Label>File desain (opsional)</Label>
                 <input type="file" accept="image/*,.pdf,.ai,.cdr" className="absolute inset-0 cursor-pointer opacity-0" onChange={(e) => setFile(e.target.files[0]?.name || '')} />
                 <div className="mt-2 flex items-center justify-between border-b border-ink py-2 text-[13px]">
-                  <span className={`truncate ${file ? '' : 'text-subtle'}`}>{file || 'Pilih file…'}</span><Upload size={13} />
+                  <span className={`truncate ${file ? '' : 'text-subtle'}`}>{file || 'Pilih file...'}</span><Upload size={13} />
                 </div>
               </label>
             </div>
@@ -95,10 +243,10 @@ export default function Simulator({ productId, onProduct }) {
             <div>
               <Label>Warna</Label>
               <div className="mt-3 flex items-center gap-2">
-                {COLORS.map((c) => (
-                  <button key={c.name} aria-label={c.name} aria-pressed={color === c.name} onClick={() => setColor(c.name)}
-                    className={`h-7 w-7 cursor-pointer border p-0.5 ${color === c.name ? 'border-ink' : 'border-rule'}`}>
-                    <span className="block h-full w-full" style={{ background: c.hex }} />
+                {COLORS.map((option) => (
+                  <button key={option.name} aria-label={option.name} aria-pressed={color === option.name} onClick={() => setColor(option.name)}
+                    className={`h-7 w-7 cursor-pointer border p-0.5 ${color === option.name ? 'border-ink' : 'border-rule'}`}>
+                    <span className="block h-full w-full" style={{ background: option.hex }} />
                   </button>
                 ))}
                 <span className="ml-1 text-[11px] text-muted">{color}</span>
@@ -106,26 +254,30 @@ export default function Simulator({ productId, onProduct }) {
             </div>
 
             <div>
-              <div className="flex justify-between"><Label>Jumlah per ukuran *</Label><span className="font-mono text-[10px]">Total {est.total} pcs</span></div>
+              <div className="flex justify-between"><Label>Jumlah per ukuran *</Label><span className="font-mono text-[10px]">Total {total} pcs</span></div>
               <div className="mt-3 grid grid-cols-5 border border-ink">
-                {SIZES.map((s, i) => (
-                  <div key={s} className={`p-3 text-center ${i ? 'border-l border-ink' : ''} ${qty[s] ? 'bg-rule/60' : ''}`}>
-                    <p className="font-mono text-[9px]">{s}</p>
+                {SIZES.map((size, index) => (
+                  <div key={size} className={`p-3 text-center ${index ? 'border-l border-ink' : ''} ${qty[size] ? 'bg-rule/60' : ''}`}>
+                    <p className="font-mono text-[9px]">{size}</p>
                     <div className="mt-2 flex items-center justify-between">
-                      <button aria-label={`Kurangi ${s}`} onClick={() => bump(s, -1)} className="cursor-pointer text-muted hover:text-ink"><Minus size={12} /></button>
-                      <span className="text-[15px] tabular-nums">{qty[s]}</span>
-                      <button aria-label={`Tambah ${s}`} onClick={() => bump(s, 1)} className="cursor-pointer text-muted hover:text-ink"><Plus size={12} /></button>
+                      <button aria-label={`Kurangi ${size}`} onClick={() => bump(size, -1)} className="cursor-pointer text-muted hover:text-ink"><Minus size={12} /></button>
+                      <span className="text-[15px] tabular-nums">{qty[size]}</span>
+                      <button aria-label={`Tambah ${size}`} onClick={() => bump(size, 1)} className="cursor-pointer text-muted hover:text-ink"><Plus size={12} /></button>
                     </div>
                   </div>
                 ))}
               </div>
-              {tooFew && <p className="mt-2 text-[11px] font-medium">Minimal order {MIN_ORDER} pcs — tambah jumlah untuk melanjutkan.</p>}
+              {tooFew && <p className="mt-2 text-[11px] font-medium">Minimal order {product.min_order} pcs - tambah jumlah untuk melanjutkan.</p>}
             </div>
 
             <label className="block"><Label>Catatan (opsional)</Label>
               <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Bordir nama di dada kanan, dibutuhkan sebelum 20 Des"
                 className="mt-2 w-full border-b border-ink bg-transparent py-2 text-[13px] outline-none placeholder:text-subtle" />
             </label>
+
+            {quoteError && (
+              <p className="border border-ink bg-paper px-3 py-2 text-[11px] leading-relaxed text-muted">{quoteError}</p>
+            )}
           </div>
 
           {/* Ringkasan */}
@@ -133,32 +285,47 @@ export default function Simulator({ productId, onProduct }) {
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-white/50">Ringkasan estimasi</p>
             <dl className="mt-5 space-y-3 text-[11px]">
               {[
-                [`${product.name} × ${est.total} pcs`, product.material],
-                [print.short, print.extra ? `+${rupiah(print.extra)} /pcs` : 'Rp 0'],
-                est.tier && [`Potongan jumlah (${est.tier.min}–${est.tier.max} pcs)`, `${est.pct}%`],
-                !est.contact && ['Estimasi per pcs', span(est.perMin, est.perMax)],
-              ].filter(Boolean).map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-4"><dt className="text-white/60">{k}</dt><dd className="font-mono">{v}</dd></div>
+                [`${product.name} x ${total} pcs`, fabricName],
+                ['Metode cetak', printName],
+                quote && [`Potongan jumlah (${quote.discountPercent}%)`, `- ${rupiah(quote.discountAmount)}`],
+                quote && ['Harga bahan / pcs', rupiah(quote.unitBasePrice)],
+                quote && quote.printCostPerUnit > 0 && ['Biaya cetak / pcs', rupiah(quote.printCostPerUnit)],
+                quote && ['Rata-rata / pcs', rupiah(quote.averageUnitPrice)],
+              ].filter(Boolean).map(([key, value]) => (
+                <div key={key} className="flex justify-between gap-4"><dt className="text-white/60">{key}</dt><dd className="font-mono text-right">{value}</dd></div>
               ))}
             </dl>
             <hr className="my-5 border-white/15" />
             <p className="text-[11px] text-white/60">Estimasi total</p>
-            {est.contact ? (
-              <p className="mt-2 font-serif text-[32px] leading-tight">Hubungi Owner</p>
+            {quote ? (
+              <p className="mt-2 font-serif text-[36px] leading-[1.05]">{rupiah(quote.totalPrice)}</p>
             ) : (
-              <p className="mt-2 font-serif text-[36px] leading-[1.05]">
-                {est.totalMin === est.totalMax ? rupiah(est.totalMin) : <>{rupiah(est.totalMin)} –<br />{rupiah(est.totalMax)}</>}
-              </p>
+              <p className="mt-2 font-serif text-[32px] leading-tight">{loadingQuote ? 'Menghitung...' : 'Hubungi Owner'}</p>
             )}
-            <div className="mt-5 flex justify-between text-[11px]"><span className="text-white/60">Estimasi pengerjaan</span><span className="font-mono">{est.lead}</span></div>
+            {quote && (
+              <div className="mt-4 space-y-2 border-t border-white/15 pt-4 text-[11px]">
+                <div className="flex justify-between"><span className="text-white/60">DP 50%</span><span className="font-mono">{rupiah(quote.dpAmount)}</span></div>
+                <div className="flex justify-between"><span className="text-white/60">Sisa pembayaran</span><span className="font-mono">{rupiah(quote.remainingAmount)}</span></div>
+                <div className="flex justify-between"><span className="text-white/60">Estimasi pengerjaan</span><span className="font-mono">{quote.estimatedDaysMin}-{quote.estimatedDaysMax} hari</span></div>
+              </div>
+            )}
+
+            {quote?.warnings?.length > 0 && (
+              <ul className="mt-4 space-y-2 border border-white/20 p-3 text-[10px] leading-relaxed text-white/70">
+                {quote.warnings.map((warning) => <li key={warning}>{warning}</li>)}
+              </ul>
+            )}
+
             <p className="mt-5 border border-white/20 p-3 text-[10px] leading-relaxed text-white/60">
-              Perkiraan, bukan penawaran final. Harga final, DP, dan ongkir dikonfirmasi Owner melalui WhatsApp.
+              {quote?.online === false
+                ? 'Mode offline: estimasi lokal sementara. Harga final, DP, dan ongkir dikonfirmasi Owner.'
+                : 'Estimasi dihitung server dari katalog kanonik. Harga final, DP, dan ongkir dikonfirmasi Owner.'}
             </p>
-            <a href={tooFew ? undefined : waLink(message)} target="_blank" rel="noreferrer" aria-disabled={tooFew}
-              className={`mt-5 flex items-center justify-center gap-2 bg-surface px-5 py-3 text-[12px] font-bold text-ink transition ${tooFew ? 'pointer-events-none opacity-40' : 'hover:bg-white'}`}>
+            <a href={disabled ? undefined : whatsappUrl} target="_blank" rel="noreferrer" aria-disabled={disabled}
+              className={`mt-5 flex items-center justify-center gap-2 bg-surface px-5 py-3 text-[12px] font-bold text-ink transition ${disabled ? 'pointer-events-none opacity-40' : 'hover:bg-white'}`}>
               <MessageCircle size={14} /> Kirim ke WhatsApp
             </a>
-            <button onClick={copy} className="mx-auto mt-4 flex cursor-pointer items-center gap-1.5 text-[11px] underline underline-offset-4 hover:text-white/70">
+            <button onClick={copy} disabled={!message} className="mx-auto mt-4 flex cursor-pointer items-center gap-1.5 text-[11px] underline underline-offset-4 hover:text-white/70 disabled:opacity-40">
               {copied ? <><Check size={12} /> Tersalin</> : <><Copy size={12} /> Salin pesan saja</>}
             </button>
           </aside>

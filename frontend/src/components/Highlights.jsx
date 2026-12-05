@@ -1,7 +1,8 @@
 import { ArrowRight, FileText, MessageSquare, Users } from 'lucide-react'
 import { Container, Doodle, Eyebrow, Heading, Logo, openKen } from './ui'
-import { BATCH, DEFAULT_QTY, PRINT_OPTIONS, PRODUCTS } from '../data'
-import { estimate, jutaRange } from '../lib/estimate'
+import { BATCH } from '../data'
+import { juta, sampleQuote } from '../lib/estimate'
+import { useCatalog } from '../context/CatalogContext'
 import { useCountdown } from '../hooks/useCountdown'
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -25,9 +26,10 @@ function Card({ icon: Icon, tag, title, text, cta, onClick, href, children }) {
 }
 
 export default function Highlights() {
+  const { products } = useCatalog()
   const t = useCountdown(BATCH.closes)
   const pct = Math.round((BATCH.filled / BATCH.total) * 100)
-  const sample = estimate(PRODUCTS[1], PRINT_OPTIONS[1], DEFAULT_QTY)
+  const sample = products[0] ? sampleQuote(products[0], 50) : null
 
   return (
     <section id="fitur" className="relative border-t border-rule bg-night py-24 text-white">
@@ -42,20 +44,20 @@ export default function Highlights() {
         </div>
 
         <div className="mt-14 grid gap-6 lg:grid-cols-3">
-          <Card icon={MessageSquare} tag="Asisten otomatis" title="Tanya Ken" cta="Mulai chat" onClick={openKen}
-            text="Tanyakan bahan yang cocok, ukuran, minimal order, atau lama pengerjaan. Ken menjawab dari data katalog.">
+          <Card icon={MessageSquare} tag="Asisten AI" title="Tanya Ken" cta="Mulai chat" onClick={openKen}
+            text="Tanyakan bahan yang cocok, ukuran, minimal order, atau lama pengerjaan. Ken menjawab dari katalog backend.">
             <div className="space-y-3">
               <p className="ml-auto w-fit bg-ink px-3 py-2 text-[11px] text-surface">Bahan PDH yang awet?</p>
-              <p className="w-fit bg-surface px-3 py-2 text-[11px]">American Drill — tebal &amp; kuat.</p>
+              <p className="w-fit bg-surface px-3 py-2 text-[11px]">American Drill - tebal &amp; kuat.</p>
             </div>
             <Logo size={32} />
           </Card>
 
           <Card icon={FileText} tag="Hitung sendiri" title="Simulasi Estimasi" cta="Coba simulasi" href="#simulasi"
-            text="Pilih produk, bahan, dan jumlah per ukuran. Perkiraan harga dan waktu pengerjaan langsung muncul.">
+            text="Pilih produk, bahan, dan jumlah per ukuran. Perkiraan harga dan waktu pengerjaan dihitung server.">
             <div className="w-fit bg-ink px-4 py-3 text-surface">
-              <p className="font-mono text-[9px] uppercase tracking-wider text-white/60">Estimasi · {sample.total} pcs</p>
-              <p className="mt-1 font-serif text-[22px] leading-none">{jutaRange(sample.totalMin, sample.totalMax)}</p>
+              <p className="font-mono text-[9px] uppercase tracking-wider text-white/60">Estimasi - 50 pcs</p>
+              <p className="mt-1 font-serif text-[22px] leading-none">{sample ? juta(sample.totalPrice) : '-'}</p>
             </div>
           </Card>
 

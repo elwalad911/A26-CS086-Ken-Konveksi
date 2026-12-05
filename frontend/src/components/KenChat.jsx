@@ -1,45 +1,123 @@
 import { useEffect, useRef, useState } from 'react'
-import { Send, X } from 'lucide-react'
+import { Loader2, Send, X } from 'lucide-react'
 import { Logo } from './ui'
-import { FAQS, PRODUCTS, MATERIAL_INFO, MIN_ORDER } from '../data'
-import { PRODUCT_DETAILS } from '../data/productDetails'
-import { priceLabel } from '../lib/estimate'
+import { FAQS } from '../data'
+import { useCatalog } from '../context/CatalogContext'
+import { sendChatMessage } from '../lib/api'
 
-// Asisten sederhana: menjawab dari FAQ, katalog, dan konteks produk (belum memakai backend AI).
-const TOPICS = [
-  { q: 'Bahan PDH yang awet?', a: 'American Drill — tebal & kuat. Cocok untuk PDH/PDL dan seragam lapangan.' },
-  ...FAQS.filter((f) => ['Berapa minimal order?', 'Berapa lama proses produksinya?', 'Bagaimana sistem pembayarannya?'].includes(f.q)),
-]
+const SESSION_KEY = 'ken-chat-session'
+
+function getSessionId() {
+  try {
+    let id = window.localStorage.getItem(SESSION_KEY)
+    if (!id) {
+      id =
+        window.crypto?.randomUUID?.() ??
+        `ken-${Date.now()}-${Math.random().toString(36).slice(2)}`
+      window.localStorage.setItem(SESSION_KEY, id)
+    }
+    return id
+  } catch {
+    return `ken-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  }
+}
+
+const plainText = (text) => String(text ?? '').replace(/\*\*(.+?)\*\*/g, '$1')
 
 export default function KenChat() {
+  const { getProduct } = useCatalog()
   const [open, setOpen] = useState(false)
-  const [msgs, setMsgs] = useState([{ from: 'ken', text: 'Halo, aku Ken. Pilih pertanyaan di bawah — aku jawab dari data katalog.' }])
+  const [msgs, setMsgs] = useState([
+    {
+      from: 'ken',
+      text: 'Halo, aku Ken. Tanya apa saja soal bahan, ukuran, minimal order, atau estimasi harga. Aku terhubung ke katalog backend.',
+    },
+  ])
+  const [input, setInput] = useState('')
+  const [sending, setSending] = useState(false)
   const end = useRef(null)
+  const sendingRef = useRef(false)
+  const memoryRef = useRef(null)
+  const sendRef = useRef(null)
+
+  const send = async (raw) => {
+    const text = String(raw ?? '').trim()
+    if (!text || sendingRef.current) return
+
+    sendingRef.current = true
+    setSending(true)
+    setMsgs((current) => [...current, { from: 'me', text }])
+    setInput('')
+
+    try {
+      const response = await sendChatMessage({
+        message: text,
+        session_id: getSessionId(),
+        stream: false,
+        memoryState: memoryRef.current,
+      })
+
+      const reply =
+        response?.data?.reply ??
+        'Maaf, Ken belum bisa menjawab saat ini. Silakan hubungi Owner via WhatsApp.'
+      memoryRef.current = response?.data?.memory_state ?? memoryRef.current
+
+      const badge = response?.guardrail_rejected
+        ? 'Di luar topik konveksi'
+        : response?.is_fallback
+          ? 'Mode panduan (AI belum aktif)'
+          : null
+
+      setMsgs((current) => [
+        ...current,
+        {
+          from: 'ken',
+          text: reply,
+          badge,
+          sources: response?.data?.sources ?? [],
+        },
+      ])
+    } catch (error) {
+      setMsgs((current) => [
+        ...current,
+        {
+          from: 'ken',
+          text: error?.message || 'Gagal menghubungi server Ken Konveksi.',
+          error: true,
+        },
+      ])
+    } finally {
+      sendingRef.current = false
+      setSending(false)
+    }
+  }
+
+  sendRef.current = send
 
   useEffect(() => {
     const show = (event) => {
       setOpen(true)
-      const productId = event.detail?.productId
-      const product = PRODUCTS.find((item) => item.id === productId)
-      if (!product) return
+      const product = event.detail?.productId
+        ? getProduct(event.detail.productId)
+        : null
 
-      const detail = PRODUCT_DETAILS[product.id]
-      const question = `Saya ingin tahu tentang ${product.name} (${product.id}).`
-      const answer = [
-        detail?.description,
-        `Bahan: ${product.material}. ${MATERIAL_INFO[product.material] || ''}`,
-        `Harga acuan: ${priceLabel(product)}.`,
-        `Minimal pemesanan ${MIN_ORDER} pcs. Harga final dikonfirmasi Owner.`,
-      ].filter(Boolean).join(' ')
-      setMsgs((current) => [...current, { from: 'me', text: question }, { from: 'ken', text: answer }])
+      const question = product
+        ? `Saya ingin tahu tentang ${product.name} (${product.slug}). Bahan apa yang cocok dan berapa estimasi harganya?`
+        : 'Saya ingin bertanya soal produk Ken Konveksi.'
+
+      // Tunggu satu tick agar panel terbuka sebelum request dikirim.
+      window.setTimeout(() => sendRef.current?.(question), 50)
     }
 
     window.addEventListener('ken:open', show)
     return () => window.removeEventListener('ken:open', show)
-  }, [])
-  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [msgs, open])
+  }, [getProduct])
 
-  const ask = (topic) => setMsgs((current) => [...current, { from: 'me', text: topic.q }, { from: 'ken', text: topic.a }])
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'nearest' })
+  }, [msgs, open, sending])
+
+  const topics = FAQS.slice(0, 4)
 
   return (
     <>
@@ -49,15 +127,56 @@ export default function KenChat() {
             <span className="flex items-center gap-2 text-[12px] font-bold"><Logo size={26} /> Tanya Ken</span>
             <button aria-label="Tutup" onClick={() => setOpen(false)} className="cursor-pointer"><X size={15} /></button>
           </header>
+
           <div className="flex-1 space-y-3 overflow-y-auto p-4">
-            {msgs.map((message, i) => (
-              <p key={i} className={`w-fit max-w-[85%] px-3 py-2 text-[12px] leading-relaxed ${message.from === 'me' ? 'ml-auto bg-ink text-surface' : 'bg-paper'}`}>{message.text}</p>
+            {msgs.map((message, index) => (
+              <div key={index} className={`w-fit max-w-[85%] ${message.from === 'me' ? 'ml-auto' : ''}`}>
+                <p className={`whitespace-pre-wrap px-3 py-2 text-[12px] leading-relaxed ${message.from === 'me' ? 'bg-ink text-surface' : message.error ? 'border border-ink bg-paper text-ink' : 'bg-paper'}`}>
+                  {plainText(message.text)}
+                </p>
+                {message.badge && (
+                  <p className="mt-1 border border-ink px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-muted">{message.badge}</p>
+                )}
+                {message.sources?.length > 0 && !message.badge && (
+                  <p className="mt-1 font-mono text-[8px] text-subtle">{message.sources.length} sumber katalog</p>
+                )}
+              </div>
             ))}
+            {sending && (
+              <p className="flex w-fit items-center gap-2 bg-paper px-3 py-2 text-[11px] text-muted">
+                <Loader2 size={12} className="animate-spin" /> Ken sedang mengetik...
+              </p>
+            )}
             <div ref={end} />
           </div>
+
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              send(input)
+            }}
+            className="flex items-center gap-2 border-t border-rule p-3"
+          >
+            <input
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              placeholder="Tulis pertanyaan..."
+              maxLength={2000}
+              className="min-w-0 flex-1 border border-ink bg-transparent px-2.5 py-2 text-[12px] outline-none placeholder:text-subtle"
+            />
+            <button
+              type="submit"
+              aria-label="Kirim"
+              disabled={sending || !input.trim()}
+              className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center bg-ink text-surface transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Send size={13} />
+            </button>
+          </form>
+
           <div className="flex flex-wrap gap-2 border-t border-rule p-3">
-            {TOPICS.map((topic) => (
-              <button key={topic.q} onClick={() => ask(topic)} className="flex cursor-pointer items-center gap-1.5 border border-ink px-2.5 py-1.5 text-[11px] transition hover:bg-ink hover:text-surface">
+            {topics.map((topic) => (
+              <button key={topic.q} onClick={() => send(topic.q)} disabled={sending} className="flex cursor-pointer items-center gap-1.5 border border-ink px-2.5 py-1.5 text-[11px] transition hover:bg-ink hover:text-surface disabled:opacity-40">
                 <Send size={10} /> {topic.q}
               </button>
             ))}
