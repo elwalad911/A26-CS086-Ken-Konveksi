@@ -10,6 +10,8 @@ node_modules/
 .next/
 dist/
 build/
+coverage/
+backend/coverage/
 npm-debug.log*
 
 # Python / AI & Data Science
