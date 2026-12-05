@@ -1,77 +1,62 @@
-import { ArrowRight, Sparkles, Star } from 'lucide-react'
-import { Btn, Container } from './ui'
-import ShirtArt from './ShirtArt'
-import { STATS } from '../data'
+import { ArrowRight, FileText, MessageCircle, MessageSquare, Shirt } from 'lucide-react'
+import { Btn, Doodle, openKen } from './ui'
+import { HERO_FEATURES } from '../data'
+
+const ICONS = { Shirt, MessageSquare, FileText, MessageCircle }
 
 export default function Hero() {
   return (
-    <section id="beranda" className="scroll-mt-24 pb-24 pt-16">
-      <Container className="grid items-center gap-16 lg:grid-cols-[1fr_460px]">
-        <div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-line bg-white py-1.5 pl-1.5 pr-4 text-xs font-medium">
-            <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-extrabold text-brand">BARU</span>
-            Pre-Order Batch #12 dibuka — slot terbatas!
-          </div>
+    <section id="beranda" className="relative scroll-mt-24 px-6 pt-6 lg:px-12">
+      <div className="relative grid min-h-[640px] overflow-hidden border border-ink bg-gradient-to-br from-night to-night-2 text-white lg:grid-cols-[1.45fr_1fr]">
+        <div className="relative z-10 flex flex-col justify-center px-8 py-20 sm:px-12 lg:px-14">
+          <p className="inline-flex w-fit items-center gap-2 border border-white/20 bg-white/5 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-white/70">
+            <span className="h-1.5 w-1.5 rounded-full bg-white/70" /> Konveksi custom · Min. order 12 pcs
+          </p>
 
-          <h1 className="mt-6 text-5xl font-extrabold leading-[1.1] tracking-tight lg:text-[64px]">
-            Produksi Kaos &amp; Seragam <span className="text-brand">Custom</span>, Rapi Sampai Jahitan Terakhir.
+          <h1 className="mt-8 font-serif text-[56px] leading-[0.98] tracking-tight sm:text-[72px]">
+            Bikin <em>jaket</em>
+            <br />komunitas jadi
+            <br />lebih gampang.
           </h1>
 
-          <p className="mt-6 max-w-[520px] text-[15px] leading-relaxed text-muted">
-            Dari kaos komunitas, PDH organisasi, hingga merchandise brand — KEN_KONVEKSI mengerjakan semuanya in-house
-            dengan bahan premium, minimal order 12 pcs, dan estimasi selesai 7–14 hari kerja.
+          <p className="mt-6 max-w-[430px] text-[13px] leading-relaxed text-white/70">
+            Pilih model dan bahan dari katalog, hitung perkiraan harga sendiri, lalu kirim pesananmu langsung ke WhatsApp Owner.
           </p>
 
           <div className="mt-8 flex flex-wrap gap-3">
-            <Btn onClick={() => (location.hash = 'pre-order')}>Mulai Pre-Order <ArrowRight size={15} /></Btn>
-            <Btn variant="light" onClick={() => (location.hash = 'katalog')}>Lihat Katalog</Btn>
+            <Btn variant="light" as="a" href="#simulasi"><MessageCircle size={13} /> Konsultasi via WhatsApp</Btn>
+            <Btn variant="ghost" as="a" href="#simulasi">Simulasikan pesanan <ArrowRight size={13} /></Btn>
           </div>
 
-          <dl className="mt-10 flex">
-            {STATS.map((s, i) => (
-              <div key={s.label} className={`pr-8 ${i ? 'border-l border-line pl-8' : ''}`}>
-                <dt className="text-3xl font-extrabold tracking-tight">{s.value}</dt>
-                <dd className="mt-1 text-xs text-muted">{s.label}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className="mt-10 flex gap-1.5" aria-hidden="true">
+            <span className="h-0.5 w-8 bg-white/50" /><span className="h-0.5 w-8 bg-white" />
+            <span className="h-0.5 w-5 bg-white/25" /><span className="h-0.5 w-5 bg-white/25" />
+          </div>
         </div>
 
-        {/* Visual */}
-        <div className="relative mx-auto w-full max-w-[440px]">
-          <div className="relative grid h-[540px] place-items-center overflow-hidden rounded-[32px] bg-gradient-to-b from-navy to-[#1B2C4A] shadow-2xl shadow-navy/30">
-            <div className="grid h-[340px] w-[340px] place-items-center rounded-full bg-[#F26B3D]">
-              <ShirtArt kind="tee" color="#fff" className="w-[250px]">
-                <text x="60" y="64" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0E1A2B">KEN</text>
-                <text x="60" y="74" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0E1A2B">CREW</text>
-              </ShirtArt>
-            </div>
-            <p className="absolute bottom-6 left-6 text-[11px] text-white/70">Cotton Combed 30s — Sablon Plastisol</p>
-          </div>
-
-          <div className="absolute -right-6 top-10 w-52 rounded-2xl bg-white p-4 shadow-xl">
-            <p className="flex items-center gap-2 text-[11px] font-bold">
-              <span className="grid h-5 w-5 place-items-center rounded-md bg-[#E8F5EC] text-success">✂</span> Sedang Diproduksi
-            </p>
-            <div className="mt-3 h-1.5 rounded-full bg-sand"><div className="h-full w-[70%] rounded-full bg-gradient-to-r from-brand to-[#ff4d6d]" /></div>
-            <p className="mt-2 text-[10px] text-muted">Order #KK-2481 • 70% selesai</p>
-          </div>
-
-          <div className="absolute -left-10 bottom-24 flex items-center gap-3 rounded-2xl bg-white p-3 pr-5 shadow-xl">
-            <div className="flex -space-x-2">
-              {['#F59E0B', '#10B981', '#6366F1'].map((c) => <span key={c} className="h-6 w-6 rounded-full border-2 border-white" style={{ background: c }} />)}
-            </div>
-            <div>
-              <div className="flex text-[#F59E0B]">{[...Array(5)].map((_, i) => <Star key={i} size={9} fill="currentColor" />)}</div>
-              <p className="text-[11px] font-bold">Dipercaya 1.200+ klien</p>
-            </div>
-          </div>
-
-          <span className="absolute -right-4 bottom-14 inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-[11px] font-bold text-white shadow-lg shadow-brand/30">
-            <Sparkles size={11} /> Gratis Desain Mockup
-          </span>
+        <div className="relative min-h-[420px]">
+          <img src="/images/hoodie-hero.jpg" alt="Jaket hoodie fleece hitam" className="absolute inset-0 h-full w-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-r from-night via-night/50 to-transparent lg:via-night/20" />
+          <p className="absolute bottom-24 left-6 flex items-center gap-2 bg-surface px-3 py-2 text-[11px] font-medium text-ink">
+            <span className="font-mono text-[9px] text-muted">PR030</span> Jaket Hoodie · Fleece
+          </p>
         </div>
-      </Container>
+
+        <Doodle dark className="left-[52%] top-10 hidden lg:block" />
+      </div>
+
+      <div className="relative z-10 mx-6 -mt-14 grid grid-cols-2 border border-ink bg-surface lg:grid-cols-4">
+        {HERO_FEATURES.map((f, i) => {
+          const Icon = ICONS[f.icon]
+          return (
+            <div key={f.title} className={`p-6 ${i ? 'lg:border-l lg:border-rule' : ''} ${i % 2 ? 'border-l border-rule lg:border-l' : ''}`}>
+              <span className="grid h-10 w-10 place-items-center bg-ink text-surface"><Icon size={16} /></span>
+              <h3 className="mt-5 text-[13px] font-bold">{f.title}</h3>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-muted">{f.text}</p>
+            </div>
+          )
+        })}
+      </div>
     </section>
   )
 }
