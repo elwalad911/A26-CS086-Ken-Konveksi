@@ -1,41 +1,43 @@
 import { useState } from 'react'
-import { Bot, MessageCircle, Minus, Plus } from 'lucide-react'
-import { Btn, Container, Eyebrow, SectionTitle } from './ui'
+import { MessageCircle, Minus, Plus } from 'lucide-react'
+import { Btn, Container, Doodle, Eyebrow, Heading, Logo, openKen } from './ui'
 import { FAQS } from '../data'
+import { waLink } from '../lib/estimate'
 
 export default function Faq() {
   const [open, setOpen] = useState(0)
 
   return (
-    <section id="faq" className="scroll-mt-24 py-24">
-      <Container className="grid gap-12 lg:grid-cols-[1fr_1.7fr]">
-        <div>
-          <Eyebrow>FAQ</Eyebrow>
-          <SectionTitle className="mt-3">Pertanyaan yang sering ditanyakan.</SectionTitle>
-          <div className="mt-8 rounded-3xl bg-navy p-6 text-white">
-            <Bot size={18} className="text-brand" />
-            <p className="mt-3 text-sm font-bold">Masih bingung?</p>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-subtle">Tanya Ken AI 24 jam — dari size chart, estimasi harga, sampai cek status pesanan.</p>
-            <Btn className="mt-4 !px-4 !py-2.5 !text-[11px]">Chat dengan Ken AI <MessageCircle size={12} /></Btn>
+    <section id="faq" className="relative scroll-mt-24 border-t border-ink py-24">
+      <Container className="grid gap-12 lg:grid-cols-[1fr_1.9fr]">
+        <div className="relative">
+          <Eyebrow>Pertanyaan umum</Eyebrow>
+          <Heading size="text-3xl sm:text-[40px]" className="mt-3">Ada pertanyaan? Mungkin sudah terjawab di sini.</Heading>
+          <div className="mt-8 border border-ink bg-night p-6 text-white">
+            <Logo size={32} />
+            <p className="mt-4 font-serif text-[24px] leading-tight">Belum menemukan jawaban?</p>
+            <p className="mt-2 text-[11px] leading-relaxed text-white/60">Tanya Ken kapan saja, atau hubungi Owner lewat WhatsApp pada jam kerja.</p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Btn variant="light" onClick={openKen} className="!px-4 !py-2.5 !normal-case !tracking-normal !text-[11px]">Tanya Ken</Btn>
+              <Btn variant="ghost" as="a" href={waLink('Halo Owner Ken Konveksi, saya ingin bertanya.')} target="_blank" rel="noreferrer" className="!px-4 !py-2.5 !normal-case !tracking-normal !text-[11px]">
+                <MessageCircle size={12} /> WhatsApp
+              </Btn>
+            </div>
           </div>
+          <Doodle className="-bottom-16 left-0 hidden lg:block" size={56} />
         </div>
 
-        <div className="space-y-3">
+        <div className="border-b border-ink">
           {FAQS.map((f, i) => {
             const isOpen = open === i
             return (
-              <div key={f.q} className={`rounded-2xl border bg-white transition ${isOpen ? 'border-brand/50 shadow-sm' : 'border-line'}`}>
-                <button
-                  onClick={() => setOpen(isOpen ? -1 : i)}
-                  aria-expanded={isOpen}
-                  className="flex w-full cursor-pointer items-center justify-between gap-4 px-6 py-4 text-left text-[13px] font-bold"
-                >
-                  {f.q}
-                  <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${isOpen ? 'bg-brand text-white' : 'bg-cream'}`}>
-                    {isOpen ? <Minus size={12} /> : <Plus size={12} />}
-                  </span>
+              <div key={f.q} className="border-t border-ink">
+                <button onClick={() => setOpen(isOpen ? -1 : i)} aria-expanded={isOpen} className="grid w-full cursor-pointer grid-cols-[32px_1fr_auto] items-center gap-3 py-5 text-left">
+                  <span className="font-mono text-[10px] text-subtle">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="text-[14px] font-medium">{f.q}</span>
+                  {isOpen ? <Minus size={14} /> : <Plus size={14} />}
                 </button>
-                {isOpen && <p className="px-6 pb-4 text-xs leading-relaxed text-muted">{f.a}</p>}
+                {isOpen && <p className="pb-5 pl-[44px] text-[12px] leading-relaxed text-muted">{f.a}</p>}
               </div>
             )
           })}

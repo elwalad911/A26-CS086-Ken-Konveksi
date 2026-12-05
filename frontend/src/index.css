@@ -1,32 +1,29 @@
 @import "tailwindcss";
 
-/* Design tokens — diambil dari desain "Desktop / Landing Page" */
+/* Design tokens — diambil dari desain "01 / Desktop / Beranda" */
 @theme {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --color-brand: #ff6a3d;
-  --color-brand-light: #ff8a5c;
-  --color-brand-soft: #fff1eb;
+  --color-paper: #e4e3df;   /* latar halaman */
+  --color-surface: #f1f0ec; /* kartu, navbar */
+  --color-ink: #222222;     /* teks & garis */
+  --color-muted: #6e6d6a;
+  --color-subtle: #a9a8a4;
+  --color-rule: #c7c6c2;
+  --color-night: #0d1015;   /* section gelap */
+  --color-night-2: #151a21;
 
-  --color-ink: #121826;
-  --color-navy: #0e1a2b;
-  --color-muted: #5b6474;
-  --color-subtle: #9aa6b8;
-
-  --color-cream: #fbf6ef;
-  --color-sand: #f3eadf;
-  --color-line: #e7e1d8;
-
-  --color-success: #16a34a;
-
-  --container-page: 1248px;
+  --container-page: 1440px;
 }
 
 @layer base {
-  html {
-    scroll-behavior: smooth;
-  }
-  body {
-    @apply bg-cream font-sans text-ink antialiased;
-  }
+  html { scroll-behavior: smooth; }
+  body { @apply bg-paper font-sans text-ink antialiased; }
+  em { @apply font-serif; }
+}
+
+@layer components {
+  .mono-label { @apply font-mono text-[10px] uppercase tracking-[0.12em] text-muted; }
 }

@@ -1,49 +1,48 @@
-import { Instagram, Mail, MessageCircle } from 'lucide-react'
-import Icon from './Icon'
-import { Container, Logo } from './ui'
-import { CONTACT, FOOTER } from '../data'
+import { MessageCircle } from 'lucide-react'
+import { Btn, Container, Doodle, Logo } from './ui'
+import { FOOTER_LINKS } from '../data'
+import { waLink } from '../lib/estimate'
 
 export default function Footer() {
   return (
-    <footer className="bg-navy pt-14 text-white">
-      <Container>
-        <div className="grid gap-10 pb-12 md:grid-cols-[1.6fr_1fr_1fr_1.3fr]">
+    <footer className="relative overflow-hidden border-t border-rule bg-night text-white">
+      <Doodle dark className="right-[34%] top-24 hidden lg:block" size={96} />
+      <Container className="pt-20">
+        <div className="flex flex-col justify-between gap-12 lg:flex-row">
           <div>
-            <Logo dark />
-            <p className="mt-4 max-w-[240px] text-[11px] leading-relaxed text-subtle">
-              Konveksi custom untuk komunitas, organisasi, dan brand lokal. Jahit rapi, harga bersahabat.
-            </p>
-            <div className="mt-4 flex gap-2">
-              {[Instagram, MessageCircle, Mail].map((I, i) => (
-                <a key={i} href="#" aria-label="Sosial media" className="grid h-8 w-8 place-items-center rounded-full bg-white/10 transition hover:bg-brand"><I size={13} /></a>
-              ))}
-            </div>
+            <h2 className="font-serif text-[40px] leading-[1.05] tracking-tight sm:text-[48px]">
+              Punya desain? Kirim saja,<br />kami bantu hitungkan.
+            </h2>
+            <Btn variant="light" as="a" href={waLink('Halo Owner Ken Konveksi, saya punya desain dan ingin dihitungkan.')} target="_blank" rel="noreferrer" className="mt-8 !normal-case !tracking-normal !text-[12px]">
+              <MessageCircle size={14} /> Chat WhatsApp Owner
+            </Btn>
           </div>
 
-          {Object.entries(FOOTER).map(([title, links]) => (
-            <div key={title}>
-              <p className="text-xs font-bold">{title}</p>
-              <ul className="mt-4 space-y-3">
-                {links.map((l) => <li key={l}><a href="#" className="text-[11px] text-subtle transition hover:text-white">{l}</a></li>)}
-              </ul>
-            </div>
-          ))}
-
-          <div>
-            <p className="text-xs font-bold">Kontak</p>
-            <ul className="mt-4 space-y-3">
-              {CONTACT.map((c) => (
-                <li key={c.text} className="flex items-start gap-2 text-[11px] text-subtle">
-                  <Icon name={c.icon} size={12} className="mt-0.5 shrink-0 text-brand" /> {c.text}
-                </li>
-              ))}
-            </ul>
+          <div className="grid grid-cols-2 gap-x-12 gap-y-8 sm:grid-cols-3">
+            {Object.entries(FOOTER_LINKS).map(([title, links]) => (
+              <div key={title}>
+                <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/40">{title}</p>
+                <ul className="mt-4 space-y-3">
+                  {links.map((l) => <li key={l} className="text-[11px] text-white/80">{l}</li>)}
+                </ul>
+              </div>
+            ))}
           </div>
         </div>
 
-        <div className="flex flex-col items-center justify-between gap-2 border-t border-white/10 py-6 text-[10px] text-subtle sm:flex-row">
-          <p>© 2026 KEN_KONVEKSI. All rights reserved.</p>
-          <p>Kebijakan Privasi • Syarat &amp; Ketentuan</p>
+        <div className="mt-16 flex flex-col items-start gap-8 pb-16 sm:flex-row sm:items-center">
+          <span className="relative">
+            <Logo size={220} />
+            <span className="absolute left-1/2 top-[69%] -translate-x-1/2 font-mono text-[8px] tracking-[0.25em] text-ink">KATALOG</span>
+          </span>
+          <p className="max-w-[420px] font-serif text-[28px] leading-snug text-white/90">
+            Pakaian custom untuk tim, komunitas, dan usaha — dijahit sesuai pesanan.
+          </p>
+        </div>
+
+        <div className="flex flex-col justify-between gap-2 border-t border-white/10 py-6 font-mono text-[9px] text-white/40 sm:flex-row">
+          <p>© 2026 Ken Konveksi · Capstone Asah 2026 — A26-CS086</p>
+          <p>Data katalog masih contoh</p>
         </div>
       </Container>
     </footer>
