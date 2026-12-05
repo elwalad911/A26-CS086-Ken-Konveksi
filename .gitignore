@@ -1,7 +1,7 @@
 # Environment & Kredensial Sensitif
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 *.pem
 *.key
 
@@ -10,6 +10,8 @@ node_modules/
 .next/
 dist/
 build/
+coverage/
+backend/coverage/
 npm-debug.log*
 
 # Python / AI & Data Science
@@ -28,6 +30,11 @@ data/raw/
 *.pt
 *.pkl
 *.onnx
+
+# Chat history runtime (bisa berisi data pelanggan)
+backend/src/data/chat_history.json
+backend/data/chat_history.json
+backend/src/data/*.tmp
 
 # OS & Editor
 .DS_Store

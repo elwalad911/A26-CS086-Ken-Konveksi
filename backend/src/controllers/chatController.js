@@ -1,3 +1,4 @@
+const crypto = require('node:crypto');
 const { chatSchema } = require('../validators/requestValidator');
 const { isOpenAIConfigured } = require('../services/ai/openai');
 const {
@@ -5,6 +6,7 @@ const {
   runAgentChat,
   streamAgentChat
 } = require('../services/ai/agent');
+const { saveChatHistory } = require('../services/database/chatHistoryRepository');
 
 const FALLBACK_RESPONSE = {
   status: 'success',
@@ -17,10 +19,63 @@ const FALLBACK_RESPONSE = {
   }
 };
 
+function extractTextFromMessage(message) {
+  if (!message || typeof message !== 'object') return '';
+
+  if (Array.isArray(message.parts)) {
+    const text = message.parts
+      .filter(
+        (part) =>
+          part &&
+          part.type === 'text' &&
+          typeof part.text === 'string'
+      )
+      .map((part) => part.text)
+      .join(' ')
+      .trim();
+
+    if (text) return text;
+  }
+
+  return typeof message.content === 'string' ? message.content.trim() : '';
+}
+
+function extractUserMessage(value) {
+  if (typeof value.message === 'string' && value.message.trim()) {
+    return value.message.trim();
+  }
+
+  const messages = Array.isArray(value.messages) ? value.messages : [];
+
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    if (messages[index]?.role !== 'user') continue;
+    const text = extractTextFromMessage(messages[index]);
+    if (text) return text;
+  }
+
+  return '';
+}
+
+function resolveSessionId(req, value) {
+  const candidates = [
+    value.session_id,
+    value.id,
+    value.messageId,
+    req.headers?.['x-session-id']
+  ];
+
+  const found = candidates.find(
+    (candidate) => typeof candidate === 'string' && candidate.trim()
+  );
+
+  return found ? found.trim() : crypto.randomUUID();
+}
+
 function createChatHandler(deps = {}) {
   const checkOpenAI = deps.isOpenAIConfigured || isOpenAIConfigured;
   const runAgent = deps.runAgentChat || runAgentChat;
   const streamAgent = deps.streamAgentChat || streamAgentChat;
+  const persistHistory = deps.saveChatHistory || saveChatHistory;
 
   return async (req, res) => {
     // 1. Validasi input Joi
@@ -44,6 +99,27 @@ function createChatHandler(deps = {}) {
             ? false
             : hasUiMessages;
 
+    const sessionId = resolveSessionId(req, value);
+    const userMessage = extractUserMessage(value);
+
+    const persist = async (assistantReply, sources) => {
+      try {
+        await persistHistory({
+          session_id: sessionId,
+          user_message: userMessage,
+          assistant_reply: assistantReply,
+          sources_used: sources,
+          timestamp: new Date().toISOString()
+        });
+      } catch (persistError) {
+        // Persistensi tidak boleh memutus response chatbot.
+        console.error(
+          '[CHAT HISTORY] Gagal menyimpan riwayat:',
+          persistError.message
+        );
+      }
+    };
+
     // 2. Pastikan API key tersedia
     if (!checkOpenAI()) {
       if (shouldStream) {
@@ -54,6 +130,11 @@ function createChatHandler(deps = {}) {
           message: 'OPENAI_API_KEY belum dikonfigurasi.'
         });
       }
+
+      await persist(
+        FALLBACK_RESPONSE.data.reply,
+        FALLBACK_RESPONSE.data.sources
+      );
       return res.status(200).json(FALLBACK_RESPONSE);
     }
 
@@ -66,7 +147,10 @@ function createChatHandler(deps = {}) {
           res,
           messages: normalizedMessages,
           orderDraft: value.orderDraft,
-          memoryState: value.memoryState
+          memoryState: value.memoryState,
+          onFinish: async ({ reply, sources }) => {
+            await persist(reply, sources);
+          }
         });
         return;
       } catch (err) {
@@ -88,6 +172,8 @@ function createChatHandler(deps = {}) {
         memoryState: value.memoryState
       });
 
+      await persist(result.reply, result.sources);
+
       return res.status(200).json({
         status: 'success',
         is_fallback: false,
@@ -105,6 +191,10 @@ function createChatHandler(deps = {}) {
       });
     } catch (err) {
       console.error('[AI Agent Error - Mengaktifkan Fallback]:', err.message);
+      await persist(
+        FALLBACK_RESPONSE.data.reply,
+        FALLBACK_RESPONSE.data.sources
+      );
       return res.status(200).json(FALLBACK_RESPONSE);
     }
   };
@@ -112,4 +202,10 @@ function createChatHandler(deps = {}) {
 
 const handleChat = createChatHandler();
 
-module.exports = { handleChat, createChatHandler, FALLBACK_RESPONSE };
+module.exports = {
+  handleChat,
+  createChatHandler,
+  FALLBACK_RESPONSE,
+  extractUserMessage,
+  resolveSessionId
+};

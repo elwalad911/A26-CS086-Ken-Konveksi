@@ -1,0 +1,42 @@
+# Render Blueprint untuk KEN KONVEKSI Backend
+# Dokumentasi: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: ken-konveksi-backend
+    runtime: node
+    rootDir: backend
+    plan: free
+    region: singapore
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/v1/health/ready
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: FRONTEND_URL
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_CHAT_MODEL
+        value: gpt-4o-mini
+      - key: OPENAI_EMBEDDING_MODEL
+        value: text-embedding-3-small
+      - key: PINECONE_API_KEY
+        sync: false
+      - key: PINECONE_INDEX
+        sync: false
+      - key: PINECONE_NAMESPACE
+        value: rag-docs
+      - key: KONVEKSI_NAME
+        value: Ken Konveksi
+      - key: KONVEKSI_CITY
+        value: Bandung & Jabodetabek
+      - key: OWNER_WHATSAPP_NUMBER
+        value: "6281338220515"
+      - key: KONVEKSI_WHATSAPP_NUMBER
+        value: "6281338220515"
+      - key: DATABASE_URL
+        sync: false

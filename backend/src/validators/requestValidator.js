@@ -60,6 +60,7 @@ const chatSchema = Joi.object({
   }),
   orderDraft: Joi.object().unknown(true).optional(),
   memoryState: Joi.object().unknown(true).allow(null).optional(),
+  session_id: Joi.string().trim().max(120).optional(),
   id: Joi.string().optional(),
   trigger: Joi.string().optional(),
   messageId: Joi.string().optional(),

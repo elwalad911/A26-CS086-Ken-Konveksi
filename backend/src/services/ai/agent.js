@@ -182,6 +182,7 @@ async function streamAgentChat({
   messages,
   orderDraft,
   memoryState,
+  onFinish,
   deps = {}
 }) {
   const config = getKonveksiConfig();
@@ -220,6 +221,14 @@ async function streamAgentChat({
     });
 
     await pipeUIMessageStreamToResponse({ response: res, stream });
+
+    if (typeof onFinish === 'function') {
+      try {
+        await onFinish({ reply: rejectionText, sources: ['guardrail'] });
+      } catch (error) {
+        console.error('[AI Stream Finish Error]:', error.message);
+      }
+    }
     return;
   }
 
@@ -252,7 +261,27 @@ async function streamAgentChat({
         messages: memoryResult.modelMessages,
         tools,
         maxOutputTokens: 1000,
-        stopWhen: stepCountIs(8)
+        stopWhen: stepCountIs(8),
+        onFinish: async (event) => {
+          if (typeof onFinish !== 'function') return;
+
+          try {
+            const toolResults = Array.isArray(event?.steps)
+              ? event.steps.flatMap((step) => step.toolResults || [])
+              : [];
+            const artifacts = extractAgentArtifacts(
+              toolResults,
+              event?.text || ''
+            );
+
+            await onFinish({
+              reply: event?.text || '',
+              sources: artifacts.sources
+            });
+          } catch (error) {
+            console.error('[AI Stream Finish Error]:', error.message);
+          }
+        }
       });
 
       writer.merge(
