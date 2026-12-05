@@ -3,7 +3,7 @@
 export const OWNER = {
   // Isi nomor WhatsApp Owner dengan format internasional tanpa "+", mis. '6281234567890'.
   // Kalau kosong, tombol WhatsApp membuka wa.me tanpa nomor (pengguna memilih kontak sendiri).
-  whatsapp: '',
+  whatsapp: '6281338220515',
 }
 
 export const NAV = [
