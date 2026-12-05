@@ -42,7 +42,7 @@ export default function Footer() {
 
         <div className="flex flex-col justify-between gap-2 border-t border-white/10 py-6 font-mono text-[9px] text-white/40 sm:flex-row">
           <p>© 2026 Ken Konveksi · Capstone Asah 2026 — A26-CS086</p>
-          <p>Data katalog masih contoh</p>
+          <p>Katalog tersinkron dengan API Ken Konveksi</p>
         </div>
       </Container>
     </footer>

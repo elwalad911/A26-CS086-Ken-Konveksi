@@ -38,7 +38,7 @@ export default function Hero() {
           <img src="/images/hoodie-hero.jpg" alt="Jaket hoodie fleece hitam" className="absolute inset-0 h-full w-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-r from-night via-night/50 to-transparent lg:via-night/20" />
           <p className="absolute bottom-24 left-6 flex items-center gap-2 bg-surface px-3 py-2 text-[11px] font-medium text-ink">
-            <span className="font-mono text-[9px] text-muted">PR030</span> Jaket Hoodie · Fleece
+            <span className="font-mono text-[9px] text-muted">hoodie</span> Jaket Hoodie · Fleece
           </p>
         </div>
 
