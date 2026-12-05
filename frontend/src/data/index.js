@@ -96,7 +96,23 @@ export const FAQS = [
 ]
 
 export const FOOTER_LINKS = {
-  PRODUK: ['Kemeja (6 model)', 'Celana (18 model)', 'Jaket (6 model)', 'Lihat semua produk'],
-  BANTUAN: ['Simulasi pesanan', 'Tanya Ken', 'FAQ', 'Cara pesan'],
-  KONTAK: ['WhatsApp: 08xx-xxxx-xxxx', 'Instagram: (diisi Owner)', 'Alamat workshop: (diisi Owner)', 'Jam operasional: (diisi Owner)'],
-}
+  PRODUK: [
+    'Kemeja (6 model)',
+    'Celana (18 model)',
+    'Jaket (6 model)',
+    'Lihat semua produk',
+  ],
+  BANTUAN: [
+    'Simulasi pesanan',
+    'Tanya Ken',
+    'FAQ',
+    'Cara pesan',
+  ],
+  KONTAK: [
+    'WhatsApp: 0813 3822 0515',
+    'Instagram: @kenkonveksi',
+    'Alamat workshop: Jl. Pulau Misol Gang.1, No.20F, Denpasar Barat, Bali',
+    'Jam operasional: 08.00 AM-20.00 PM',
+  ],
+};
+
