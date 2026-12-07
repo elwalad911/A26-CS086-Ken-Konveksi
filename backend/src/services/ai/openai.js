@@ -1,4 +1,11 @@
-const { createOpenAI, openai: defaultOpenAI } = require('@ai-sdk/openai');
+let openaiSdkPromise = null;
+
+function loadOpenAISdk() {
+  if (!openaiSdkPromise) {
+    openaiSdkPromise = import('@ai-sdk/openai');
+  }
+  return openaiSdkPromise;
+}
 
 const CHAT_MODEL_ID = 'gpt-4o-mini';
 const DEFAULT_EMBEDDING_MODEL_ID = 'text-embedding-3-small';
@@ -19,7 +26,8 @@ function getEmbeddingModelId() {
   return process.env.OPENAI_EMBEDDING_MODEL?.trim() || DEFAULT_EMBEDDING_MODEL_ID;
 }
 
-function getProvider() {
+async function getProvider() {
+  const { createOpenAI, openai: defaultOpenAI } = await loadOpenAISdk();
   const apiKey = getOpenAIApiKey();
   if (apiKey && !process.env.OPENAI_API_KEY?.trim()) {
     return createOpenAI({ apiKey });
@@ -27,12 +35,14 @@ function getProvider() {
   return defaultOpenAI;
 }
 
-function getChatModel() {
-  return getProvider()(getChatModelId());
+async function getChatModel() {
+  const provider = await getProvider();
+  return provider(getChatModelId());
 }
 
-function getEmbeddingModel() {
-  return getProvider().embedding(getEmbeddingModelId());
+async function getEmbeddingModel() {
+  const provider = await getProvider();
+  return provider.embedding(getEmbeddingModelId());
 }
 
 module.exports = {

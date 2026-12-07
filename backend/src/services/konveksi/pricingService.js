@@ -184,7 +184,6 @@ function calculateQuote(input = {}) {
 
 module.exports = {
   calculateQuote,
-  // Alias lama agar import AI tools & kode lain tetap kompatibel.
   calculateKonveksiQuote: calculateQuote,
   formatSizeBreakdown
 };

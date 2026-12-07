@@ -1,5 +1,5 @@
-const { tool } = require('ai');
 const Joi = require('joi');
+const tool = (definition) => definition;
 const {
   buildWhatsAppOrderMessage,
   buildWhatsAppUrl,

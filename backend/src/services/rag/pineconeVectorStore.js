@@ -1,6 +1,6 @@
 const crypto = require('node:crypto');
 const { Pinecone } = require('@pinecone-database/pinecone');
-const { embed, embedMany } = require('ai');
+const { loadAiSdk } = require('../ai/aiSdk');
 const { getEmbeddingModel, isOpenAIConfigured } = require('../ai/openai');
 const { chunkText } = require('./chunker');
 
@@ -316,8 +316,9 @@ class PineconeVectorStore {
         );
       }
 
+      const { embedMany } = await loadAiSdk();
       const embeddedResult = await embedMany({
-        model: getEmbeddingModel(),
+        model: await getEmbeddingModel(),
         values: parts
       });
       embeddings = embeddedResult.embeddings;
@@ -428,8 +429,9 @@ class PineconeVectorStore {
         );
       }
 
+      const { embed } = await loadAiSdk();
       const { embedding: queryEmbedding } = await embed({
-        model: getEmbeddingModel(),
+        model: await getEmbeddingModel(),
         value: query
       });
 
@@ -464,8 +466,9 @@ class PineconeVectorStore {
         );
       }
 
+      const { embed } = await loadAiSdk();
       const { embedding: queryEmbedding } = await embed({
-        model: getEmbeddingModel(),
+        model: await getEmbeddingModel(),
         value: query
       });
 
