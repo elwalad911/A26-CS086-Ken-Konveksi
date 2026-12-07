@@ -1,9 +1,11 @@
 const http = require('node:http');
-const fs = require('node:fs/promises');
-const os = require('node:os');
-const path = require('node:path');
+const express = require('express');
 
 const app = require('../src/app');
+const { createChatHandler } = require('../src/controllers/chatController');
+const {
+  createChatHistoryRepository
+} = require('../src/services/database/chatHistoryRepository');
 
 function startTestServer(expressApp = app) {
   return new Promise((resolve) => {
@@ -37,10 +39,6 @@ function captureEnv(keys) {
       }
     }
   };
-}
-
-async function removeDir(dir) {
-  await fs.rm(dir, { recursive: true, force: true });
 }
 
 describe('Dokumentasi API', () => {
@@ -217,35 +215,77 @@ describe('Katalog dengan fallback JSON', () => {
   });
 });
 
-describe('Persistensi chat history', () => {
-  let tempDir;
-  let historyFile;
+describe('Persistensi chat history (PostgreSQL chat_history)', () => {
   let restoreEnv;
 
-  beforeEach(async () => {
-    tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ken-chat-history-'));
-    historyFile = path.join(tempDir, 'chat_history.json');
-
-    restoreEnv = captureEnv([
-      'OPENAI_API_KEY',
-      'AI_API_KEY',
-      'DATABASE_URL',
-      'CHAT_HISTORY_FILE'
-    ]);
-
+  beforeEach(() => {
+    restoreEnv = captureEnv(['OPENAI_API_KEY', 'AI_API_KEY', 'DATABASE_URL']);
     delete process.env.OPENAI_API_KEY;
     delete process.env.AI_API_KEY;
     delete process.env.DATABASE_URL;
-    process.env.CHAT_HISTORY_FILE = historyFile;
   });
 
-  afterEach(async () => {
+  afterEach(() => {
     restoreEnv();
-    await removeDir(tempDir);
   });
 
-  it('menyimpan turn fallback ke JSON dengan field yang diwajibkan', async () => {
-    const { server, baseUrl } = await startTestServer();
+  function createInMemoryChatDb() {
+    const rows = [];
+    let schemaEnsured = 0;
+
+    return {
+      rows,
+      getSchemaCalls: () => schemaEnsured,
+      ensureDatabaseSchema: async () => {
+        schemaEnsured += 1;
+        return true;
+      },
+      query: async (sql, params) => {
+        if (sql.includes('INSERT INTO chat_history')) {
+          const [session_id, user_message, assistant_reply, sources_json, created_at] =
+            params;
+          const record = {
+            id: rows.length + 1,
+            session_id,
+            user_message,
+            assistant_reply,
+            sources_used: JSON.parse(sources_json),
+            timestamp: created_at
+          };
+          rows.push(record);
+          return { rows: [record] };
+        }
+
+        if (sql.includes('FROM chat_history')) {
+          const [sessionFilter, limit] = params;
+          const filtered = sessionFilter
+            ? rows.filter((row) => row.session_id === sessionFilter)
+            : rows;
+          return { rows: filtered.slice(-limit).reverse() };
+        }
+
+        throw new Error(`Unexpected SQL: ${sql}`);
+      }
+    };
+  }
+
+  it('menyimpan turn fallback ke tabel chat_history dengan field yang diwajibkan', async () => {
+    const db = createInMemoryChatDb();
+    const repo = createChatHistoryRepository({
+      isDatabaseConfigured: () => true,
+      ensureDatabaseSchema: db.ensureDatabaseSchema,
+      query: db.query,
+      shouldSkipPersistence: () => false
+    });
+
+    const testApp = express();
+    testApp.use(express.json());
+    testApp.post(
+      '/api/v1/chat',
+      createChatHandler({ saveChatHistory: repo.saveChatHistory })
+    );
+
+    const { server, baseUrl } = await startTestServer(testApp);
     try {
       const res = await fetch(`${baseUrl}/api/v1/chat`, {
         method: 'POST',
@@ -261,22 +301,35 @@ describe('Persistensi chat history', () => {
       const json = await res.json();
       expect(json.is_fallback).toBe(true);
 
-      const raw = await fs.readFile(historyFile, 'utf8');
-      const entries = JSON.parse(raw);
-
-      expect(entries).toHaveLength(1);
-      expect(entries[0].session_id).toBe('session-test-001');
-      expect(entries[0].user_message).toBe('Rekomendasi bahan kemeja PDL?');
-      expect(entries[0].assistant_reply).toBe(json.data.reply);
-      expect(entries[0].sources_used).toEqual(['static_fallback']);
-      expect(Number.isNaN(Date.parse(entries[0].timestamp))).toBe(false);
+      expect(db.getSchemaCalls()).toBe(1);
+      expect(db.rows).toHaveLength(1);
+      expect(db.rows[0].session_id).toBe('session-test-001');
+      expect(db.rows[0].user_message).toBe('Rekomendasi bahan kemeja PDL?');
+      expect(db.rows[0].assistant_reply).toBe(json.data.reply);
+      expect(db.rows[0].sources_used).toEqual(['static_fallback']);
+      expect(Number.isNaN(Date.parse(db.rows[0].timestamp))).toBe(false);
     } finally {
       await closeServer(server);
     }
   });
 
-  it('menambahkan turn baru tanpa menimpa riwayat sebelumnya', async () => {
-    const { server, baseUrl } = await startTestServer();
+  it('menambahkan turn baru dan mendukung listChatHistory per session_id', async () => {
+    const db = createInMemoryChatDb();
+    const repo = createChatHistoryRepository({
+      isDatabaseConfigured: () => true,
+      ensureDatabaseSchema: db.ensureDatabaseSchema,
+      query: db.query,
+      shouldSkipPersistence: () => false
+    });
+
+    const testApp = express();
+    testApp.use(express.json());
+    testApp.post(
+      '/api/v1/chat',
+      createChatHandler({ saveChatHistory: repo.saveChatHistory })
+    );
+
+    const { server, baseUrl } = await startTestServer(testApp);
     try {
       for (const [index, sessionId] of ['session-a', 'session-b'].entries()) {
         const res = await fetch(`${baseUrl}/api/v1/chat`, {
@@ -291,18 +344,34 @@ describe('Persistensi chat history', () => {
         expect(res.status).toBe(200);
       }
 
-      const raw = await fs.readFile(historyFile, 'utf8');
-      const entries = JSON.parse(raw);
+      expect(db.rows).toHaveLength(2);
+      const sessionA = await repo.listChatHistory({ session_id: 'session-a' });
+      expect(sessionA).toHaveLength(1);
+      expect(sessionA[0].user_message).toBe('Pertanyaan ke-1');
 
-      expect(entries).toHaveLength(2);
-      expect(entries.map((entry) => entry.session_id)).toEqual([
-        'session-a',
-        'session-b'
+      const all = await repo.listChatHistory();
+      expect(all.map((entry) => entry.session_id)).toEqual([
+        'session-b',
+        'session-a'
       ]);
-      expect(entries[0].user_message).toBe('Pertanyaan ke-1');
-      expect(entries[1].user_message).toBe('Pertanyaan ke-2');
     } finally {
       await closeServer(server);
     }
+  });
+
+  it('melewati persistensi bila DATABASE_URL belum dikonfigurasi', async () => {
+    const repo = createChatHistoryRepository({
+      isDatabaseConfigured: () => false,
+      shouldSkipPersistence: () => false
+    });
+
+    const saved = await repo.saveChatHistory({
+      session_id: 'no-db',
+      user_message: 'Halo',
+      assistant_reply: 'Hai'
+    });
+
+    expect(saved.storage).toBe('skipped');
+    await expect(repo.listChatHistory()).resolves.toEqual([]);
   });
 });

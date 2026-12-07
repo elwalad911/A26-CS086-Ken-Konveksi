@@ -65,7 +65,7 @@ Selain itu, backend menyediakan **AI Consultant berbasis RAG** (Retrieval-Augmen
 Penjelasan komponen:
 
 - **`frontend/`** — React 19 + Vite 7 + Tailwind CSS v4 + `lucide-react`. Saat ini berisi landing page dengan section Hero, Catalog, Portfolio, PreOrder, Tracking, FAQ, Testimonials, dan tombol ChatWidget. Data produk dan perhitungan form masih **statis di sisi frontend** (`src/data/index.js`), belum memanggil API.
-- **`backend/`** — Express 5 + Joi + Swagger UI + AI SDK (OpenAI) + Pinecone + PostgreSQL (`pg`). Katalog kanonik dan harga terpusat di `src/data/catalog.js`, perhitungan harga di `src/services/konveksi/pricingService.js`. Database bersifat opsional: bila `DATABASE_URL` kosong/gagal, backend otomatis memakai katalog kanonik dan `chat_history.json`.
+- **`backend/`** — Express 5 + Joi + Swagger UI + AI SDK (OpenAI) + Pinecone + PostgreSQL (`pg`). Katalog kanonik dan harga terpusat di `src/data/catalog.js`, perhitungan harga di `src/services/konveksi/pricingService.js`. Bila `DATABASE_URL` kosong/gagal, katalog otomatis memakai data kanonik, sementara chat history disimpan ke tabel PostgreSQL `chat_history` saat `DATABASE_URL` dikonfigurasi.
 - **`ai-ml/`** — placeholder untuk notebook, training, dan service model. Saat ini hanya berisi `.gitkeep`; belum ada model atau dataset yang di-commit.
 - **`render.yaml`** — blueprint deployment backend ke Render.
 
@@ -355,7 +355,7 @@ npm run build
 
 - Isi `DATABASE_URL` di `backend/.env`, lalu jalankan `npm run db:init`.
 - Schema tersedia di `backend/db/schema.sql`.
-- Bila `DATABASE_URL` kosong atau koneksi gagal, backend otomatis memakai katalog kanonik dan `chat_history.json` (graceful fallback).
+- Bila `DATABASE_URL` kosong atau koneksi gagal, katalog otomatis memakai katalog kanonik (`graceful fallback`), sedangkan persistensi `chat_history` hanya aktif saat `DATABASE_URL` dikonfigurasi.
 
 ### RAG
 
