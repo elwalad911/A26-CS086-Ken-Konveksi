@@ -41,3 +41,5 @@ backend/src/data/*.tmp
 Thumbs.db
 .vscode/
 .idea/
+# Local Netlify folder
+.netlify

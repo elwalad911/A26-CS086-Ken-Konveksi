@@ -1,14 +1,8 @@
 const {
-  createUIMessageStream,
-  generateText,
-  pipeUIMessageStreamToResponse,
-  stepCountIs,
-  streamText
-} = require('ai');
-const {
   getKonveksiConfig,
   KONVEKSI_FABRICS
 } = require('../konveksi/catalog');
+const { loadAiSdk } = require('./aiSdk');
 const {
   buildGuardrailRejectionMessage,
   evaluateMessageGuardrail
@@ -185,6 +179,12 @@ async function streamAgentChat({
   onFinish,
   deps = {}
 }) {
+  const {
+    createUIMessageStream,
+    pipeUIMessageStreamToResponse,
+    stepCountIs,
+    streamText
+  } = await loadAiSdk();
   const config = getKonveksiConfig();
   const guardrail = await evaluateMessageGuardrail({
     messages,
@@ -247,6 +247,7 @@ async function streamAgentChat({
   );
 
   const streamTextFn = deps.streamText || streamText;
+  const model = deps.model || (await getChatModel());
   const stream = createUIMessageStream({
     execute: ({ writer }) => {
       writer.write({
@@ -256,7 +257,7 @@ async function streamAgentChat({
       });
 
       const result = streamTextFn({
-        model: deps.model || getChatModel(),
+        model,
         system: systemPrompt,
         messages: memoryResult.modelMessages,
         tools,
@@ -342,9 +343,11 @@ async function runAgentChat({
     memoryResult.memoryPromptSection
   );
 
+  const { generateText, stepCountIs } = await loadAiSdk();
   const generateTextFn = deps.generateText || generateText;
+  const model = deps.model || (await getChatModel());
   const result = await generateTextFn({
-    model: deps.model || getChatModel(),
+    model,
     system: systemPrompt,
     messages: memoryResult.modelMessages,
     tools,

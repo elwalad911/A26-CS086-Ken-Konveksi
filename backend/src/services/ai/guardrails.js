@@ -1,5 +1,5 @@
-const { generateText, Output } = require('ai');
 const Joi = require('joi');
+const { loadAiSdk } = require('./aiSdk');
 const { getChatModel } = require('./openai');
 const { joiToAiSchema } = require('./schema');
 
@@ -119,7 +119,7 @@ function formatOrderContextHint(orderDraft) {
 
 // Evaluates whether the latest user message is relevant to Ken Konveksi.
 async function evaluateMessageGuardrail(options) {
-  const { messages, orderDraft, generateTextFn = generateText } = options;
+  const { messages, orderDraft, generateTextFn } = options;
   const latestUserMessage = [...messages]
     .reverse()
     .find((m) => m.role === 'user');
@@ -186,8 +186,10 @@ async function evaluateMessageGuardrail(options) {
   const orderHint = formatOrderContextHint(orderDraft);
 
   try {
-    const { output } = await generateTextFn({
-      model: getChatModel(),
+    const { generateText: defaultGenerateText, Output } = await loadAiSdk();
+    const resolveGenerateText = generateTextFn || defaultGenerateText;
+    const { output } = await resolveGenerateText({
+      model: await getChatModel(),
       temperature: 0,
       maxOutputTokens: 120,
       output: Output.object({ schema: joiToAiSchema(GuardrailDecisionSchema) }),

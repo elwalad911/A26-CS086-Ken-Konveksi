@@ -1,5 +1,5 @@
-const { convertToModelMessages, generateText, pruneMessages } = require('ai');
 const { formatRupiah } = require('../konveksi/catalog');
+const { loadAiSdk } = require('./aiSdk');
 const { getChatModel } = require('./openai');
 
 const RECENT_WINDOW_MESSAGES = 6;
@@ -208,15 +208,17 @@ function extractDeterministicKeyFacts(messages, previousFacts, orderDraft) {
 async function summarizeEvictedMessages(
   previousSummary,
   evictedMessages,
-  generateTextFn = generateText
+  generateTextFn
 ) {
   const transcript = evictedMessages
     .map(serializeMessageForSummary)
     .join('\n');
 
   try {
-    const { text } = await generateTextFn({
-      model: getChatModel(),
+    const { generateText: defaultGenerateText } = await loadAiSdk();
+    const resolveGenerateText = generateTextFn || defaultGenerateText;
+    const { text } = await resolveGenerateText({
+      model: await getChatModel(),
       temperature: 0,
       maxOutputTokens: 240,
       system: [
@@ -294,7 +296,7 @@ async function prepareSmartMemoryContext(options) {
     previousMemory,
     orderDraft,
     tools,
-    generateTextFn = generateText
+    generateTextFn
   } = options;
 
   const baseMemory = {
@@ -387,6 +389,7 @@ async function prepareSmartMemoryContext(options) {
     orderDraft
   );
 
+  const { convertToModelMessages, pruneMessages } = await loadAiSdk();
   const clampedWindow = clampHistoricalText(windowMessages);
   const rawModelMessages = await convertToModelMessages(clampedWindow, {
     tools
