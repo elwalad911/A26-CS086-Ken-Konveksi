@@ -8,7 +8,6 @@ const {
   getVectorStore,
   isPineconeConfigured
 } = require('../src/services/rag');
-const { Output, asSchema } = require('ai');
 const {
   GuardrailDecisionSchema,
   buildGuardrailRejectionMessage,
@@ -20,6 +19,10 @@ const {
   prepareSmartMemoryContext
 } = require('../src/services/ai/memory');
 const { createAiTools } = require('../src/services/ai/tools');
+const {
+  getChatModel,
+  getEmbeddingModel
+} = require('../src/services/ai/openai');
 const {
   normalizeIncomingMessages,
   runAgentChat,
@@ -237,6 +240,7 @@ describe('AI Tools', () => {
   });
 
   it('exposes valid Joi-backed JSON Schemas and runtime validation for AI tools and guardrails', async () => {
+    const { Output, asSchema } = await import('ai');
     const tools = createAiTools();
     for (const toolDef of Object.values(tools)) {
       const schema = asSchema(toolDef.inputSchema);
@@ -429,6 +433,31 @@ describe('Agent Runner & Express HTTP Endpoints', () => {
       expect(sse).toMatch(/Halo dari Ken Konveksi!/);
     } finally {
       await new Promise((r) => server.close(r));
+    }
+  });
+
+  it('loads OpenAI chat and embedding models lazily via ESM dynamic import', async () => {
+    const prevOpenAI = process.env.OPENAI_API_KEY;
+    const prevAI = process.env.AI_API_KEY;
+    try {
+      process.env.OPENAI_API_KEY = 'sk-test-openai';
+      delete process.env.AI_API_KEY;
+      const chatFromOpenAI = await getChatModel();
+      const embedFromOpenAI = await getEmbeddingModel();
+      expect(chatFromOpenAI.modelId).toBe('gpt-4o-mini');
+      expect(embedFromOpenAI.modelId).toBe('text-embedding-3-small');
+
+      delete process.env.OPENAI_API_KEY;
+      process.env.AI_API_KEY = 'sk-test-ai-fallback';
+      const chatFromFallback = await getChatModel();
+      const embedFromFallback = await getEmbeddingModel();
+      expect(chatFromFallback.modelId).toBe('gpt-4o-mini');
+      expect(embedFromFallback.modelId).toBe('text-embedding-3-small');
+    } finally {
+      if (prevOpenAI === undefined) delete process.env.OPENAI_API_KEY;
+      else process.env.OPENAI_API_KEY = prevOpenAI;
+      if (prevAI === undefined) delete process.env.AI_API_KEY;
+      else process.env.AI_API_KEY = prevAI;
     }
   });
 });
