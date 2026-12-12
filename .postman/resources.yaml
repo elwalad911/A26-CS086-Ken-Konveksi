@@ -1,0 +1,7 @@
+# Use this workspace to collaborate
+workspace:
+  id: 0e62beee-d79a-461c-a3d9-66ac18e8c8b6
+
+localResources:
+  specs:
+    - ../backend/src/docs/openapi.json
