@@ -185,6 +185,7 @@ function createChatHandler(deps = {}) {
           sources: result.sources,
           quote: result.quote,
           order: result.order,
+          recommendations: result.recommendations ?? null,
           memory_state: result.memoryState,
           tool_calls: result.toolCalls
         }

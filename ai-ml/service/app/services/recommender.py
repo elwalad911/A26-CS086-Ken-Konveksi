@@ -69,13 +69,15 @@ class ProductRecommenderService:
         classes = self.model.classes_
 
         budget = payload.budget_per_pcs
-        req_cat = payload.kategori_produk
+        req_cat = (payload.kategori_produk or "").strip()
+        is_wildcard_cat = req_cat.lower() in {"", "semua", "all", "*"}
 
         candidates: list[dict[str, Any]] = []
         for cls, prob in zip(classes, probs):
             meta = self.catalog.get(cls, {})
             est_price = int(meta.get("median_harga_rp", budget))
-            same_category = (meta.get("kategori_produk") == req_cat) if req_cat else True
+            meta_cat = str(meta.get("kategori_produk", "")).strip()
+            same_category = True if is_wildcard_cat else (meta_cat.lower() == req_cat.lower())
             within_budget = est_price <= budget * budget_tolerance
 
             # Mild penalty if outside requested category or over budget tolerance

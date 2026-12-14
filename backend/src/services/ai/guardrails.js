@@ -194,7 +194,7 @@ async function evaluateMessageGuardrail(options) {
       maxOutputTokens: 120,
       output: Output.object({ schema: joiToAiSchema(GuardrailDecisionSchema) }),
       system: [
-        "Anda adalah classifier guardrail untuk Asisten AI 'Ken Konveksi' (bisnis produksi pakaian/konveksi custom: kaos, polo, kemeja PDH/PDL, hoodie, jaket, jersey, almamater/wearpack, totebag).",
+        "Anda adalah classifier guardrail untuk Asisten AI 'Ken Konveksi' (bisnis produksi pakaian/konveksi custom: kaos, polo, kemeja PDH/PDL, hoodie, jaket, celana/boardshort/chinos, jersey, almamater/wearpack, totebag, serta jasa bordir/sablon).",,
         'Tugas: tentukan apakah pesan user relevan dengan layanan konveksi.',
         'RELEVAN (relevant=true):',
         '- Tanya produk konveksi, bahan kain, sablon/bordir, jahitan, size chart, harga, estimasi biaya, MOQ, diskon, deadline, DP/pembayaran, pengiriman, SOP, info Ken Konveksi.',
@@ -255,7 +255,7 @@ function buildGuardrailRejectionMessage(category, brandName) {
         `Maaf, pertanyaan tersebut berada di luar topik layanan **${brandName}**.`,
         '',
         'Saya hanya dapat membantu hal-hal seputar konveksi, antara lain:',
-        '- Konsultasi produk (kaos, polo, kemeja PDH/PDL, hoodie, jaket, jersey, almamater/wearpack, totebag)',
+        '- Konsultasi produk (kaos, polo, kemeja PDH/PDL, hoodie, jaket, celana, jersey, almamater/wearpack, totebag, serta jasa bordir)',
         '- Rekomendasi bahan kain, sablon/bordir, dan size chart',
         '- Perhitungan estimasi biaya, diskon grosir, dan lama produksi',
         '- Pengumpulan data pesanan hingga siap dikirim ke WhatsApp admin',
