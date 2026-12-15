@@ -9,11 +9,16 @@ const {
 const { calculateOrderEstimate } = require('../controllers/orderController');
 const { handleChat } = require('../controllers/chatController');
 const { getHealth, getReadiness } = require('../controllers/healthController');
+const { login, logout } = require('../controllers/authController');
 const { chatLimiter } = require('../middleware/rateLimit');
 
 // Health check: liveness ringan + readiness yang benar-benar mengecek database.
 router.get('/health', getHealth);
 router.get('/health/ready', getReadiness);
+
+// Autentikasi Dashboard
+router.post('/auth/login', login);
+router.post('/auth/logout', logout);
 
 // Katalog & Bahan
 router.get('/products', getProducts);

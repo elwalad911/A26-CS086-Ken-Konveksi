@@ -57,3 +57,13 @@ CREATE INDEX IF NOT EXISTS idx_chat_history_session_id
 
 CREATE INDEX IF NOT EXISTS idx_chat_history_created_at
   ON chat_history (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS users (
+  id BIGSERIAL PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT 'Admin Ken Konveksi',
+  role TEXT NOT NULL DEFAULT 'admin',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
