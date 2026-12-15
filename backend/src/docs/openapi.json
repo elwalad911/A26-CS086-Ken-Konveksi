@@ -418,19 +418,34 @@
             }
           },
           "400": {
-            "description": "Validasi input gagal (Joi).",
+            "description": "Validasi input gagal (Joi), atau MOQ tidak terpenuhi (bila STRICT_MOQ=true).",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 },
-                "example": {
-                  "status": "error",
-                  "message": "Validasi input gagal",
-                  "errors": [
-                    "Nama pemesan wajib diisi",
-                    "Jumlah pesanan harus berupa angka"
-                  ]
+                "examples": {
+                  "validationError": {
+                    "summary": "Validasi field (Joi)",
+                    "value": {
+                      "status": "error",
+                      "message": "Validasi input gagal",
+                      "errors": [
+                        "Nama pemesan wajib diisi",
+                        "Jumlah pesanan harus berupa angka"
+                      ]
+                    }
+                  },
+                  "moqError": {
+                    "summary": "MOQ tidak terpenuhi (STRICT_MOQ=true)",
+                    "value": {
+                      "status": "error",
+                      "message": "Validasi input gagal",
+                      "errors": [
+                        "Minimal order (MOQ) untuk produk ini adalah 12 pcs"
+                      ]
+                    }
+                  }
                 }
               }
             }

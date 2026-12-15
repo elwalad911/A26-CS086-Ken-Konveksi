@@ -1,0 +1,37 @@
+komponen,tarif_min_rp,tarif_maks_rp,satuan,ketentuan,id_produk,jenis_tarif,status_tarif,penyedia_bahan,min_pcs
+Jasa Bordir (per pcs),15000,15000,pcs,Kalikan dengan jumlah pcs yang dibordir.,GLOBAL,jasa_bordir,terkunci,semua,1
+Pembuatan File Bordir (1–100 pcs),35000,35000,desain,Kalikan dengan jumlah desain berbeda untuk total pesanan hingga 100 pcs.,GLOBAL,file_bordir,terkunci,semua,1
+Pembuatan File Bordir (>100 pcs),0,0,desain,Biaya pembuatan file desain gratis untuk total pesanan mulai 101 pcs.,GLOBAL,file_bordir,terkunci,semua,101
+Celana Carpenter – Canvas,75000,75000,pcs,Acuan produksi 16 pcs dengan bahan pelanggan.,PR001,produksi,terkunci,pelanggan,12
+Celana Pendek Bergaris – Dryfit,75000,75000,pcs,Acuan produksi 20 pcs dengan bahan pelanggan.,PR002,produksi,terkunci,pelanggan,12
+Celana Boardshort Bersabuk – Twill,104000,104000,pcs,Harga produk jadi saat stok tersedia.,PR003,stok,terkunci,konveksi,1
+Celana Jeans Wash – Denim,125000,125000,pcs,Harga produk jadi saat stok tersedia.,PR004,stok,terkunci,konveksi,1
+Celana Jorts – Corduroy,75000,75000,pcs,Acuan produksi 22 pcs dengan bahan pelanggan.,PR005,produksi,terkunci,pelanggan,12
+Celana Jorts – Fleece,100000,100000,pcs,Acuan stok 9 pcs. Konfirmasi bahan karena nota menyebut Twill dan katalog mencantumkan Fleece.,PR006,stok,perlu_konfirmasi,konveksi,1
+Celana Boardshort Kargo – Twill,139000,139000,pcs,Acuan produksi 303 pcs. Konfirmasi bahan karena nota menyebut Terry dan katalog mencantumkan Twill.,PR007,produksi,perlu_konfirmasi,konveksi,12
+Celana Boardshort Kargo – Canvas,95000,95000,pcs,Acuan produksi 150 pcs dengan bahan pelanggan.,PR010,produksi,terkunci,pelanggan,12
+Celana Boardshort – Microfiber (Produksi),95000,95000,pcs,"Acuan dua pesanan produksi, masing-masing 32 pcs dan 50 pcs, dengan bahan pelanggan.",PR011,produksi,terkunci,pelanggan,12
+Celana Boardshort – Microfiber (Ongkos Proses),50000,50000,pcs,Ongkos jahit atau proses parsial. Acuan historis 6 pcs.,PR011,ongkos_proses,terkunci,pelanggan,12
+Celana Cutbray Tali Samping – Denim Spandex,90000,90000,pcs,Acuan produksi dengan bahan pelanggan.,PR012,produksi,terkunci,pelanggan,12
+Celana Cutbray Bersabuk – Stretch Denim,90000,90000,pcs,Acuan produksi 13 pcs dengan bahan pelanggan.,PR013,produksi,terkunci,pelanggan,12
+Celana Cutbray Tali Depan – Stretch Denim,90000,90000,pcs,Acuan produksi 13 pcs dengan bahan pelanggan.,PR014,produksi,terkunci,pelanggan,12
+Celana Jeans Benang Putih – Denim,75000,75000,pcs,Acuan produksi 21 pcs dengan bahan pelanggan.,PR015,produksi,terkunci,pelanggan,12
+Celana Boardshort – Twill,95000,95000,pcs,Acuan produksi 33 pcs dengan bahan pelanggan.,PR016,produksi,terkunci,pelanggan,12
+Celana Klasik – Terry,100000,100000,pcs,Acuan produksi 10 pcs. Penyedia bahan konveksi merupakan asumsi.,PR018,produksi,terkunci,konveksi,12
+Celana Pendek Lapis Jaring – Dryfit,75000,75000,pcs,Acuan ongkos proses 48 pcs dengan bahan pelanggan.,PR020,ongkos_proses,terkunci,pelanggan,12
+Celana Boardshort Kargo – Nylon,90000,90000,pcs,Acuan stok 10 pcs. Konfirmasi bahan karena nota menyebut Terry dan katalog mencantumkan Nylon.,PR022,stok,perlu_konfirmasi,konveksi,1
+Celana Chinos – Twill (Bahan Pelanggan),75000,95000,pcs,Kisaran umum dari FAQ untuk produksi celana dengan kain pelanggan.,PR033,produksi,estimasi_faq,pelanggan,12
+Jaket Windbreaker – Parachute,130000,130000,pcs,"Gunakan Rp130.000/pcs untuk simulasi, sesuai nota 30 pcs. Nota 35 pcs mencatat Rp120.000/pcs. Harga akhir dikonfirmasi owner.",PR009,produksi,estimasi_simulasi,tidak_tercatat,12
+Jaket Berkerah – Denim,130000,130000,pcs,Acuan produksi 21 pcs dengan bahan konveksi.,PR019,produksi,terkunci,konveksi,12
+Jaket Klasik – Fleece,164000,164000,pcs,Acuan produksi 120 pcs dalam satu pesanan.,PR024,produksi,terkunci,konveksi,12
+Jaket Hoodie Ritsleting – Fleece,173000,173000,pcs,Acuan produksi 80 pcs dengan bahan konveksi.,PR025,produksi,terkunci,konveksi,12
+Jaket Kerah Tinggi – Fleece,173000,173000,pcs,Acuan produksi 80 pcs dengan bahan konveksi.,PR026,produksi,terkunci,konveksi,12
+Jaket Hoodie – Fleece,130000,130000,pcs,Acuan produksi 31 pcs pada item nota PS004-01.,PR030,produksi,terkunci,konveksi,12
+Kemeja Lengan Pendek – Cotton Poplin (Bahan Konveksi),100000,110000,pcs,Tarif simulasi termasuk bahan dari konveksi.,PR017,produksi,terkunci,konveksi,12
+Kemeja Lengan Pendek – Cotton Poplin (Bahan Pelanggan),85000,85000,pcs,Ongkos produksi saat kain disediakan pelanggan. Acuan 34 pcs.,PR017,produksi,terkunci,pelanggan,12
+Kemeja Lengan Pendek – Drill (Bahan Konveksi),100000,110000,pcs,Tarif simulasi dengan bahan Drill dari konveksi.,PR023,produksi,terkunci,konveksi,12
+Kemeja Lengan Pendek – Drill (Bahan Pelanggan),135000,135000,pcs,Nota 20 pcs mencatat Rp135.000/pcs. Konfirmasi apakah harga tersebut sudah termasuk bahan.,PR023,produksi,perlu_konfirmasi,pelanggan,12
+Kemeja Lengan Panjang – American Drill,130000,135000,pcs,Tarif simulasi kemeja lengan panjang dengan bahan konveksi.,PR027,produksi,terkunci,konveksi,12
+Kemeja Summer – Linen,150000,175000,pcs,Acuan eceran kemeja linen pendek Houseofcuff Rp150.000 dan Yobebee Rp150.000–175.000. Dipakai sebagai proksi untuk pesanan custom; komposisi linen dapat berbeda.,PR028,produksi,estimasi_pasar,konveksi,12
+Kemeja PDH – American Drill,100000,110000,pcs,"Paket American Drill minimum 12 pcs: Sarjana Rp115.000 dan Starline Rp125.000, termasuk bordir. Untuk simulasi polos dikurangi asumsi Rp15.000/pcs sesuai jasa bordir KenKonveksi.",PR029,produksi,estimasi_pasar,konveksi,12
+Kemeja Seragam Hotel – American Drill,135000,150000,pcs,Penawaran Hans Collection untuk Amaroossa Hotels: atasan American Drill Rp135.000 lengan pendek dan Rp150.000 lengan panjang. Asumsi simulasi: bordir pesanan dihitung terpisah.,PR031,produksi,estimasi_pasar,konveksi,12

@@ -1,0 +1,299 @@
+{
+  "PR001": {
+    "id_produk": "PR001",
+    "nama_item": "Celana Carpenter",
+    "kategori_produk": "Celana",
+    "bahan": "Twill",
+    "min_harga_rp": 51000,
+    "median_harga_rp": 54000,
+    "max_harga_rp": 113000,
+    "supported_jenis": [
+      "Ongkos proses",
+      "Produksi"
+    ]
+  },
+  "PR002": {
+    "id_produk": "PR002",
+    "nama_item": "Celana Pendek Bergaris",
+    "kategori_produk": "Celana",
+    "bahan": "Twill",
+    "min_harga_rp": 46000,
+    "median_harga_rp": 63000,
+    "max_harga_rp": 107000,
+    "supported_jenis": [
+      "Ongkos proses",
+      "Produksi"
+    ]
+  },
+  "PR003": {
+    "id_produk": "PR003",
+    "nama_item": "Celana Bordir Twill",
+    "kategori_produk": "Celana",
+    "bahan": "Twill",
+    "min_harga_rp": 84000,
+    "median_harga_rp": 104000,
+    "max_harga_rp": 116000,
+    "supported_jenis": [
+      "Produksi",
+      "Stok"
+    ]
+  },
+  "PR004": {
+    "id_produk": "PR004",
+    "nama_item": "Celana Jeans Wash Denim",
+    "kategori_produk": "Celana",
+    "bahan": "Denim",
+    "min_harga_rp": 121000,
+    "median_harga_rp": 125000,
+    "max_harga_rp": 133000,
+    "supported_jenis": [
+      "Produksi",
+      "Stok"
+    ]
+  },
+  "PR005": {
+    "id_produk": "PR005",
+    "nama_item": "Celana Jorts Korduroi",
+    "kategori_produk": "Celana",
+    "bahan": "Korduroi",
+    "min_harga_rp": 59000,
+    "median_harga_rp": 102500,
+    "max_harga_rp": 113000,
+    "supported_jenis": [
+      "Produksi"
+    ]
+  },
+  "PR006": {
+    "id_produk": "PR006",
+    "nama_item": "Celana Jorts Fleece",
+    "kategori_produk": "Celana",
+    "bahan": "Fleece",
+    "min_harga_rp": 77000,
+    "median_harga_rp": 100000,
+    "max_harga_rp": 101000,
+    "supported_jenis": [
+      "Produksi",
+      "Stok"
+    ]
+  },
+  "PR007": {
+    "id_produk": "PR007",
+    "nama_item": "Celana Boardshort Kargo Twill",
+    "kategori_produk": "Celana",
+    "bahan": "Twill",
+    "min_harga_rp": 86000,
+    "median_harga_rp": 94000,
+    "max_harga_rp": 153000,
+    "supported_jenis": [
+      "Produksi"
+    ]
+  },
+  "PR009": {
+    "id_produk": "PR009",
+    "nama_item": "Jaket Windbreaker",
+    "kategori_produk": "Jaket",
+    "bahan": "Parasut/Taslan",
+    "min_harga_rp": 74000,
+    "median_harga_rp": 120000,
+    "max_harga_rp": 130000,
+    "supported_jenis": [
+      "Produksi"
+    ]
+  },
+  "PR010": {
+    "id_produk": "PR010",
+    "nama_item": "Celana Boardshort Kargo",
+    "kategori_produk": "Celana",
+    "bahan": "Twill",
+    "min_harga_rp": 53000,
+    "median_harga_rp": 59000,
+    "max_harga_rp": 143000,
+    "supported_jenis": [
+      "Ongkos proses",
+      "Produksi"
+    ]
+  },
+  "PR011": {
+    "id_produk": "PR011",
+    "nama_item": "Celana Boardshort",
+    "kategori_produk": "Celana",
+    "bahan": "Tidak Spesifik",
+    "min_harga_rp": 46000,
+    "median_harga_rp": 90500,
+    "max_harga_rp": 125000,
+    "supported_jenis": [
+      "Ongkos proses",
+      "Produksi"
+    ]
+  },
+  "PR012": {
+    "id_produk": "PR012",
+    "nama_item": "Celana Cutbray Tali Samping",
+    "kategori_produk": "Celana",
+    "bahan": "Tidak Spesifik",
+    "min_harga_rp": 83000,
+    "median_harga_rp": 101500,
+    "max_harga_rp": 133000,
+    "supported_jenis": [
+      "Produksi"
+    ]
+  },
+  "PR015": {
+    "id_produk": "PR015",
+    "nama_item": "Celana Jeans Benang Putih Denim",
+    "kategori_produk": "Celana",
+    "bahan": "Denim",
+    "min_harga_rp": 62000,
+    "median_harga_rp": 72500,
+    "max_harga_rp": 112000,
+    "supported_jenis": [
+      "Produksi"
+    ]
+  },
+  "PR016": {
+    "id_produk": "PR016",
+    "nama_item": "Celana Boardshort Twill",
+    "kategori_produk": "Celana",
+    "bahan": "Twill",
+    "min_harga_rp": 82000,
+    "median_harga_rp": 91000,
+    "max_harga_rp": 98000,
+    "supported_jenis": [
+      "Produksi"
+    ]
+  },
+  "PR017": {
+    "id_produk": "PR017",
+    "nama_item": "Kemeja Lengan Pendek",
+    "kategori_produk": "Kemeja",
+    "bahan": "Tidak Spesifik",
+    "min_harga_rp": 72000,
+    "median_harga_rp": 105500,
+    "max_harga_rp": 126000,
+    "supported_jenis": [
+      "Produksi"
+    ]
+  },
+  "PR018": {
+    "id_produk": "PR018",
+    "nama_item": "Celana Klasik Terry",
+    "kategori_produk": "Celana",
+    "bahan": "Terry",
+    "min_harga_rp": 58000,
+    "median_harga_rp": 74000,
+    "max_harga_rp": 103000,
+    "supported_jenis": [
+      "Produksi"
+    ]
+  },
+  "PR019": {
+    "id_produk": "PR019",
+    "nama_item": "Jaket Denim Berkerah",
+    "kategori_produk": "Jaket",
+    "bahan": "Denim",
+    "min_harga_rp": 76000,
+    "median_harga_rp": 122500,
+    "max_harga_rp": 134000,
+    "supported_jenis": [
+      "Produksi"
+    ]
+  },
+  "PR020": {
+    "id_produk": "PR020",
+    "nama_item": "Celana Pendek Lapis Jaring",
+    "kategori_produk": "Celana",
+    "bahan": "Nylon",
+    "min_harga_rp": 66000,
+    "median_harga_rp": 72500,
+    "max_harga_rp": 104000,
+    "supported_jenis": [
+      "Ongkos proses",
+      "Produksi"
+    ]
+  },
+  "PR022": {
+    "id_produk": "PR022",
+    "nama_item": "Celana Boardshort Kargo Nylon",
+    "kategori_produk": "Celana",
+    "bahan": "Nylon",
+    "min_harga_rp": 69000,
+    "median_harga_rp": 89500,
+    "max_harga_rp": 114000,
+    "supported_jenis": [
+      "Produksi",
+      "Stok"
+    ]
+  },
+  "PR023": {
+    "id_produk": "PR023",
+    "nama_item": "Kemeja Lengan Pendek Drill",
+    "kategori_produk": "Kemeja",
+    "bahan": "Drill",
+    "min_harga_rp": 86000,
+    "median_harga_rp": 114000,
+    "max_harga_rp": 136000,
+    "supported_jenis": [
+      "Produksi"
+    ]
+  },
+  "PR024": {
+    "id_produk": "PR024",
+    "nama_item": "Jaket Fleece Klasik",
+    "kategori_produk": "Jaket",
+    "bahan": "Fleece",
+    "min_harga_rp": 98000,
+    "median_harga_rp": 146000,
+    "max_harga_rp": 170000,
+    "supported_jenis": [
+      "Produksi"
+    ]
+  },
+  "PR025": {
+    "id_produk": "PR025",
+    "nama_item": "Jaket Fleece Ritsleting",
+    "kategori_produk": "Jaket",
+    "bahan": "Fleece",
+    "min_harga_rp": 110000,
+    "median_harga_rp": 138000,
+    "max_harga_rp": 178000,
+    "supported_jenis": [
+      "Produksi"
+    ]
+  },
+  "PR026": {
+    "id_produk": "PR026",
+    "nama_item": "Jaket Fleece Kerah Tinggi",
+    "kategori_produk": "Jaket",
+    "bahan": "Fleece",
+    "min_harga_rp": 95000,
+    "median_harga_rp": 158000,
+    "max_harga_rp": 185000,
+    "supported_jenis": [
+      "Produksi"
+    ]
+  },
+  "PR030": {
+    "id_produk": "PR030",
+    "nama_item": "Jaket Hoodie",
+    "kategori_produk": "Jaket",
+    "bahan": "Fleece",
+    "min_harga_rp": 78000,
+    "median_harga_rp": 123500,
+    "max_harga_rp": 136000,
+    "supported_jenis": [
+      "Produksi"
+    ]
+  },
+  "SVC-BORDIR": {
+    "id_produk": "SVC-BORDIR",
+    "nama_item": "Bordir",
+    "kategori_produk": "Bordir",
+    "bahan": "Benang Bordir",
+    "min_harga_rp": 2500,
+    "median_harga_rp": 5000,
+    "max_harga_rp": 20000,
+    "supported_jenis": [
+      "Bordir"
+    ]
+  }
+}
