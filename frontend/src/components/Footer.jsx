@@ -1,7 +1,57 @@
 import { MessageCircle } from 'lucide-react'
-import { Btn, Container, Doodle, Logo } from './ui'
+import { Btn, Container, Doodle, Logo, openKen } from './ui'
 import { FOOTER_LINKS } from '../data'
 import { waLink } from '../lib/estimate'
+
+function getFooterHref(section, label) {
+  if (section === 'PRODUK') {
+    if (label === 'Kemeja PDH & PDL') return '/?kategori=Kemeja#katalog'
+    if (label === 'Hoodie & Jaket') return '/?kategori=Jaket#katalog'
+    if (label === 'Jersey & Wearpack') return '/?kategori=Seragam#katalog'
+    return '/#katalog'
+  }
+
+  if (section === 'BANTUAN') {
+    if (label === 'Simulasi pesanan') return '/#simulasi'
+    if (label === 'FAQ') return '/#faq'
+    if (label === 'Cara pesan') return '/#cara-pesan'
+  }
+
+  if (section === 'KONTAK') {
+    if (label.startsWith('WhatsApp:')) return waLink('Halo Owner Ken Konveksi, saya ingin bertanya.')
+    if (label.startsWith('Instagram:')) return 'https://www.instagram.com/kenkonveksi/'
+    if (label.startsWith('Alamat workshop:')) {
+      return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(label.replace('Alamat workshop: ', ''))
+    }
+  }
+
+  return null
+}
+
+function FooterItem({ section, label }) {
+  if (section === 'BANTUAN' && label === 'Tanya Ken') {
+    return (
+      <button type="button" onClick={() => openKen()} className="text-left text-[11px] text-white/80 transition hover:text-white hover:underline hover:underline-offset-4">
+        {label}
+      </button>
+    )
+  }
+
+  const href = getFooterHref(section, label)
+  if (!href) return <span className="text-[11px] text-white/80">{label}</span>
+
+  const external = href.startsWith('https://')
+  return (
+    <a
+      href={href}
+      target={external ? '_blank' : undefined}
+      rel={external ? 'noreferrer' : undefined}
+      className="text-[11px] text-white/80 transition hover:text-white hover:underline hover:underline-offset-4"
+    >
+      {label}
+    </a>
+  )
+}
 
 export default function Footer() {
   return (
@@ -23,7 +73,11 @@ export default function Footer() {
               <div key={title}>
                 <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/40">{title}</p>
                 <ul className="mt-4 space-y-3">
-                  {links.map((l) => <li key={l} className="text-[11px] text-white/80">{l}</li>)}
+                  {links.map((label) => (
+                    <li key={label}>
+                      <FooterItem section={title} label={label} />
+                    </li>
+                  ))}
                 </ul>
               </div>
             ))}
