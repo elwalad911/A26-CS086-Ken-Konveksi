@@ -12,7 +12,8 @@
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
     "ingest": "node scripts/ingestKnowledgeBase.js",
     "ingest:dry": "node scripts/ingestKnowledgeBase.js --dry-run",
-    "db:init": "node scripts/initDatabase.js"
+    "db:init": "node scripts/initDatabase.js",
+    "db:seed-admin": "node scripts/seedAdmin.js"
   },
   "keywords": [],
   "author": "",

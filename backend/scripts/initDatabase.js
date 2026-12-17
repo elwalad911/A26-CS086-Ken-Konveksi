@@ -28,6 +28,7 @@ const {
   FABRICS,
   PRICING_TIERS
 } = require('../src/data/catalog');
+const { seedAdmin } = require('./seedAdmin');
 
 async function seedProducts() {
   for (const product of PRODUCTS) {
@@ -130,11 +131,15 @@ async function main() {
   console.log(`Seeding ${PRICING_TIERS.length} pricing tier...`);
   await seedPricingTiers();
 
+  console.log('Seeding admin dashboard awal...');
+  await seedAdmin();
+
   const { rows } = await query(
     `SELECT
        (SELECT COUNT(*)::int FROM products) AS products,
        (SELECT COUNT(*)::int FROM fabrics) AS fabrics,
-       (SELECT COUNT(*)::int FROM pricing_tiers) AS pricing_tiers`
+       (SELECT COUNT(*)::int FROM pricing_tiers) AS pricing_tiers,
+       (SELECT COUNT(*)::int FROM users) AS users`
   );
 
   console.log('Selesai. Jumlah data di database:', rows[0]);

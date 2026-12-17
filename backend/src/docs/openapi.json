@@ -835,6 +835,71 @@
           }
         }
       }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Login admin dashboard",
+        "description": "Autentikasi admin dashboard menggunakan akun pada tabel PostgreSQL `users` (diisi melalui `npm run db:seed-admin` atau `npm run db:init`).",
+        "operationId": "loginDashboard",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "example": "admin@kenkonveksi.id"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 6,
+                    "example": "secret123"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login berhasil."
+          },
+          "400": {
+            "description": "Validasi input gagal."
+          },
+          "401": {
+            "description": "Email atau kata sandi salah."
+          },
+          "503": {
+            "description": "Autentikasi belum dikonfigurasi."
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Logout admin dashboard",
+        "description": "Menghapus cookie sesi autentikasi dashboard.",
+        "operationId": "logoutDashboard",
+        "responses": {
+          "200": {
+            "description": "Logout berhasil."
+          }
+        }
+      }
     }
   },
   "components": {

@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+/* Design tokens — sama dengan frontend/src/index.css (desain "01 / Desktop / Beranda") */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-paper: #e4e3df;   /* latar halaman */
+  --color-surface: #f1f0ec; /* kartu, navbar */
+  --color-ink: #222222;     /* teks & garis */
+  --color-muted: #6e6d6a;
+  --color-subtle: #a9a8a4;
+  --color-rule: #c7c6c2;
+  --color-night: #0d1015;   /* section gelap */
+  --color-night-2: #151a21;
+
+  /* Tambahan khusus admin: warna status pesanan */
+  --color-ok: #2f7d4f;
+  --color-warn: #a86b12;
+  --color-bad: #a33a2f;
+  --color-info: #2e5a8a;
+  --color-ship: #5b4a8a;
+}
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply bg-paper font-sans text-ink antialiased; }
+  em { @apply font-serif; }
+  :focus-visible { outline: 2px solid #222; outline-offset: 2px; }
+}
+
+@layer components {
+  .mono-label { @apply font-mono text-[10px] uppercase tracking-[0.12em] text-muted; }
+  .field { @apply w-full border border-ink bg-surface px-3 py-2.5 text-[14px] outline-none transition placeholder:text-subtle focus:bg-white; }
+  .card { @apply border border-ink bg-surface; }
+}
+
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
