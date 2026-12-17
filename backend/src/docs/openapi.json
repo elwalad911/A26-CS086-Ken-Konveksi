@@ -40,9 +40,7 @@
   "paths": {
     "/api/v1/health": {
       "get": {
-        "tags": [
-          "Health"
-        ],
+        "tags": ["Health"],
         "summary": "Status server & koneksi layanan",
         "description": "Mengembalikan status server, versi, environment, uptime, dan status konfigurasi layanan. Nilai `configured` menunjukkan apakah environment variable yang dibutuhkan sudah terisi. `database.mode` bernilai `postgresql` bila `DATABASE_URL` diisi, atau `json-fallback` bila kosong.",
         "operationId": "getHealth",
@@ -71,6 +69,10 @@
                       "configured": false,
                       "namespace": "rag-docs"
                     },
+                    "ml_recommender": {
+                      "configured": false,
+                      "timeout_ms": 5000
+                    },
                     "database": {
                       "mode": "json-fallback",
                       "configured": false
@@ -88,9 +90,7 @@
     },
     "/api/v1/products": {
       "get": {
-        "tags": [
-          "Katalog"
-        ],
+        "tags": ["Katalog"],
         "summary": "Daftar produk konveksi",
         "description": "Mengembalikan seluruh produk dari katalog kanonik (`src/data/catalog.js`). Filter `category` bersifat case-insensitive dan mencocokkan kategori, slug, atau alias produk (mis. `kaos`, `polo`, `kemeja`, `jaket`, `seragam`, `totebag`, `kemeja-pdl`). Jika tidak ada produk yang cocok, endpoint tetap mengembalikan `200` dengan array kosong.",
         "operationId": "getProducts",
@@ -156,10 +156,7 @@
                         "Pilihan kerah O-neck / V-neck dan rib leher anti-melar",
                         "Cocok untuk kaos event, komunitas, merchandise, hingga brand clothing"
                       ],
-                      "aliases": [
-                        "kaos-distro-combed-24s",
-                        "kaos"
-                      ]
+                      "aliases": ["kaos-distro-combed-24s", "kaos"]
                     }
                   ]
                 }
@@ -174,9 +171,7 @@
     },
     "/api/v1/products/{slug}": {
       "get": {
-        "tags": [
-          "Katalog"
-        ],
+        "tags": ["Katalog"],
         "summary": "Detail produk berdasarkan slug",
         "description": "Mencari produk berdasarkan `slug` persis (case-sensitive). Alias lama tetap diterima, misalnya `kemeja-pdl-instansi-drill` akan diarahkan ke `kemeja-pdl`. Daftar slug kanonik tersedia di `GET /api/v1/products`.",
         "operationId": "getProductBySlug",
@@ -269,9 +264,7 @@
     },
     "/api/v1/fabrics": {
       "get": {
-        "tags": [
-          "Katalog"
-        ],
+        "tags": ["Katalog"],
         "summary": "Daftar bahan kain",
         "description": "Mengembalikan seluruh bahan kain dari katalog kanonik (`src/data/catalog.js`), termasuk `price_modifier`, `gsm`, dan rekomendasi pemakaian.",
         "operationId": "getFabrics",
@@ -290,9 +283,7 @@
                       "id": 1,
                       "code": "combed-30s",
                       "name": "Cotton Combed 30s",
-                      "category_suitability": [
-                        "kaos"
-                      ],
+                      "category_suitability": ["kaos"],
                       "thickness": "Ringan (140–150 gsm)",
                       "characteristics": "100% serat kapas murni, halus, ringan, adem, dan menyerap keringat dengan baik.",
                       "price_modifier": 0,
@@ -303,10 +294,7 @@
                       "id": 2,
                       "code": "combed-24s",
                       "name": "Cotton Combed 24s",
-                      "category_suitability": [
-                        "kaos",
-                        "polo"
-                      ],
+                      "category_suitability": ["kaos", "polo"],
                       "thickness": "Sedang (170–185 gsm)",
                       "characteristics": "Ketebalan sedang (bestseller), tidak menerawang, tetap adem, dan jatuh rapi di badan.",
                       "price_modifier": 0,
@@ -326,9 +314,7 @@
     },
     "/api/v1/orders/estimate": {
       "post": {
-        "tags": [
-          "Pesanan"
-        ],
+        "tags": ["Pesanan"],
         "summary": "Simulasi estimasi harga & generator WhatsApp",
         "description": "Memvalidasi input dengan Joi, mencocokkan `product_slug` dan `fabric_code` ke katalog kanonik, lalu menghitung estimasi memakai `pricingService` yang sama dengan AI tool `calculateKonveksiQuote`. Response menyertakan rincian `quote` (diskon, biaya cetak, total, DP), `formatted_message`, dan `whatsapp_url` siap kirim ke Owner. Harga bersifat estimasi, bukan penawaran final.",
         "operationId": "calculateOrderEstimate",
@@ -484,9 +470,7 @@
     },
     "/api/v1/chat": {
       "post": {
-        "tags": [
-          "Chat"
-        ],
+        "tags": ["Chat"],
         "summary": "AI Consultant Chat (JSON + streaming SSE)",
         "description": "Endpoint konsultasi AI dengan guardrail, RAG, kalkulator, dan draft order.\n\nFormat request:\n- Wajib menyertakan salah satu dari `message` atau `messages`.\n- `history` (maks. 20 item) dipakai untuk mode `message`.\n- `messages` berisi UI messages (AI SDK) untuk mode chat modern.\n- `session_id` opsional untuk mengelompokkan riwayat chat. Jika kosong, server memakai `id`/`messageId`/header `x-session-id` atau membuat UUID.\n\nPemilihan mode response (prioritas):\n1. `stream` di body jika boolean.\n2. Query `?stream=true` atau `?stream=false`.\n3. Default: streaming bila `messages` dikirim dan tidak kosong; selain itu JSON.\n\nMode JSON:\n- Sukses mengembalikan `200` dengan `data.reply`, `sources`, `quote`, `order`, `memory_state`, dan `tool_calls`.\n- Guardrail menolak topik di luar konveksi dengan `200` dan `guardrail_rejected: true`.\n- Jika `OPENAI_API_KEY` kosong atau AI gagal, mengembalikan graceful fallback `200` dengan `is_fallback: true`.\n\nMode streaming:\n- Mengembalikan `text/event-stream` (AI SDK UI Message Stream).\n- Event utama: `start`, `data-memory`, `text-start`, `text-delta`, `text-end`, dan `finish`. Guardrail rejection juga dikirim sebagai stream teks dengan metadata guardrail.\n- Jika `OPENAI_API_KEY` kosong pada mode streaming, mengembalikan `500` dengan pesan konfigurasi.\n\nPersistensi:\n- Turn yang berhasil (JSON, fallback, guardrail, atau streaming) disimpan ke tabel PostgreSQL `chat_history` bila `DATABASE_URL` tersedia.\n- Field yang disimpan: `session_id`, `user_message`, `assistant_reply`, `sources_used`, `timestamp`.",
         "operationId": "handleChat",
@@ -584,10 +568,7 @@
                       },
                       "data": {
                         "reply": "Untuk kemeja PDL outdoor, saya sarankan American Drill karena kuat dan tidak mudah kusut. Untuk estimasi 24 pcs, silakan gunakan Form Simulasi Pesanan atau konfirmasi ke Owner.",
-                        "suggested_fabrics": [
-                          "american-drill",
-                          "nagata-drill"
-                        ],
+                        "suggested_fabrics": ["american-drill", "nagata-drill"],
                         "sources": [
                           "kb://ken-konveksi/katalog-bahan-kain",
                           "konveksi_calculator"
@@ -617,6 +598,7 @@
                           "warnings": []
                         },
                         "order": null,
+                        "recommendations": null,
                         "memory_state": {
                           "summary": "",
                           "compactedMessageCount": 0,
@@ -669,9 +651,7 @@
                           "american-drill",
                           "cotton-combed-24s"
                         ],
-                        "sources": [
-                          "static_fallback"
-                        ]
+                        "sources": ["static_fallback"]
                       }
                     }
                   },
@@ -689,9 +669,7 @@
                       "data": {
                         "reply": "Maaf, saya hanya dapat membantu konsultasi dan pemesanan konveksi Ken Konveksi.",
                         "suggested_fabrics": [],
-                        "sources": [
-                          "guardrail"
-                        ],
+                        "sources": ["guardrail"],
                         "quote": null,
                         "order": null,
                         "memory_state": null,
@@ -758,9 +736,7 @@
     },
     "/api/docs": {
       "get": {
-        "tags": [
-          "Dokumentasi"
-        ],
+        "tags": ["Dokumentasi"],
         "summary": "Swagger UI",
         "description": "Menampilkan halaman Swagger UI interaktif untuk seluruh endpoint API.",
         "operationId": "getApiDocs",
@@ -780,9 +756,7 @@
     },
     "/api/docs.json": {
       "get": {
-        "tags": [
-          "Dokumentasi"
-        ],
+        "tags": ["Dokumentasi"],
         "summary": "Spesifikasi OpenAPI mentah",
         "description": "Mengembalikan dokumen OpenAPI 3.0 dalam format JSON.",
         "operationId": "getApiDocsJson",
@@ -803,9 +777,7 @@
     },
     "/api/v1/health/ready": {
       "get": {
-        "tags": [
-          "Health"
-        ],
+        "tags": ["Health"],
         "summary": "Readiness check (database)",
         "description": "Memeriksa kesiapan komponen wajib. Bila `DATABASE_URL` diisi, backend menjalankan `SELECT 1` dengan timeout singkat (default 2 detik). Bila database gagal atau timeout, response bernilai `503`. Tanpa `DATABASE_URL`, mode `json-fallback` dianggap siap. OpenAI/Pinecone tidak dicek agar tidak menimbulkan biaya.",
         "operationId": "getReadiness",
@@ -934,10 +906,7 @@
     "schemas": {
       "ErrorResponse": {
         "type": "object",
-        "required": [
-          "status",
-          "message"
-        ],
+        "required": ["status", "message"],
         "properties": {
           "status": {
             "type": "string",
@@ -953,9 +922,7 @@
             "items": {
               "type": "string"
             },
-            "example": [
-              "Nama pemesan wajib diisi"
-            ]
+            "example": ["Nama pemesan wajib diisi"]
           }
         }
       },
@@ -1030,15 +997,25 @@
                   }
                 }
               },
+              "ml_recommender": {
+                "type": "object",
+                "properties": {
+                  "configured": {
+                    "type": "boolean",
+                    "example": false
+                  },
+                  "timeout_ms": {
+                    "type": "integer",
+                    "example": 5000
+                  }
+                }
+              },
               "database": {
                 "type": "object",
                 "properties": {
                   "mode": {
                     "type": "string",
-                    "enum": [
-                      "postgresql",
-                      "json-fallback"
-                    ],
+                    "enum": ["postgresql", "json-fallback"],
                     "example": "json-fallback"
                   },
                   "configured": {
@@ -1145,11 +1122,7 @@
             "items": {
               "type": "string"
             },
-            "example": [
-              "kemeja",
-              "seragam",
-              "totebag"
-            ]
+            "example": ["kemeja", "seragam", "totebag"]
           },
           "thickness": {
             "type": "string",
@@ -1167,10 +1140,7 @@
       },
       "ProductListResponse": {
         "type": "object",
-        "required": [
-          "status",
-          "data"
-        ],
+        "required": ["status", "data"],
         "properties": {
           "status": {
             "type": "string",
@@ -1186,10 +1156,7 @@
       },
       "ProductResponse": {
         "type": "object",
-        "required": [
-          "status",
-          "data"
-        ],
+        "required": ["status", "data"],
         "properties": {
           "status": {
             "type": "string",
@@ -1202,10 +1169,7 @@
       },
       "FabricListResponse": {
         "type": "object",
-        "required": [
-          "status",
-          "data"
-        ],
+        "required": ["status", "data"],
         "properties": {
           "status": {
             "type": "string",
@@ -1270,10 +1234,7 @@
       },
       "OrderEstimateResponse": {
         "type": "object",
-        "required": [
-          "status",
-          "data"
-        ],
+        "required": ["status", "data"],
         "properties": {
           "status": {
             "type": "string",
@@ -1342,18 +1303,12 @@
       },
       "ChatHistoryItem": {
         "type": "object",
-        "required": [
-          "role",
-          "content"
-        ],
+        "required": ["role", "content"],
         "additionalProperties": false,
         "properties": {
           "role": {
             "type": "string",
-            "enum": [
-              "user",
-              "assistant"
-            ],
+            "enum": ["user", "assistant"],
             "example": "user"
           },
           "content": {
@@ -1364,9 +1319,7 @@
       },
       "ChatMessagePart": {
         "type": "object",
-        "required": [
-          "type"
-        ],
+        "required": ["type"],
         "additionalProperties": true,
         "properties": {
           "type": {
@@ -1377,9 +1330,7 @@
       },
       "ChatMessage": {
         "type": "object",
-        "required": [
-          "role"
-        ],
+        "required": ["role"],
         "additionalProperties": true,
         "description": "Minimal salah satu dari `parts` atau `content` harus ada.",
         "properties": {
@@ -1389,11 +1340,7 @@
           },
           "role": {
             "type": "string",
-            "enum": [
-              "user",
-              "assistant",
-              "system"
-            ],
+            "enum": ["user", "assistant", "system"],
             "example": "user"
           },
           "parts": {
@@ -1423,14 +1370,10 @@
         "type": "object",
         "anyOf": [
           {
-            "required": [
-              "message"
-            ]
+            "required": ["message"]
           },
           {
-            "required": [
-              "messages"
-            ]
+            "required": ["messages"]
           }
         ],
         "properties": {
@@ -1791,10 +1734,7 @@
                 "items": {
                   "type": "string"
                 },
-                "example": [
-                  "american-drill",
-                  "nagata-drill"
-                ]
+                "example": ["american-drill", "nagata-drill"]
               },
               "sources": {
                 "type": "array",
@@ -1812,6 +1752,11 @@
               "order": {
                 "$ref": "#/components/schemas/OrderToolResult"
               },
+              "recommendations": {
+                "type": "object",
+                "nullable": true,
+                "additionalProperties": true
+              },
               "memory_state": {
                 "$ref": "#/components/schemas/MemoryState"
               },
@@ -1827,11 +1772,7 @@
       },
       "ChatFallbackResponse": {
         "type": "object",
-        "required": [
-          "status",
-          "is_fallback",
-          "data"
-        ],
+        "required": ["status", "is_fallback", "data"],
         "properties": {
           "status": {
             "type": "string",
@@ -1843,11 +1784,7 @@
           },
           "data": {
             "type": "object",
-            "required": [
-              "reply",
-              "suggested_fabrics",
-              "sources"
-            ],
+            "required": ["reply", "suggested_fabrics", "sources"],
             "properties": {
               "reply": {
                 "type": "string",
@@ -1858,19 +1795,14 @@
                 "items": {
                   "type": "string"
                 },
-                "example": [
-                  "american-drill",
-                  "cotton-combed-24s"
-                ]
+                "example": ["american-drill", "cotton-combed-24s"]
               },
               "sources": {
                 "type": "array",
                 "items": {
                   "type": "string"
                 },
-                "example": [
-                  "static_fallback"
-                ]
+                "example": ["static_fallback"]
               }
             }
           }
@@ -1895,19 +1827,11 @@
       },
       "ReadinessResponse": {
         "type": "object",
-        "required": [
-          "status",
-          "message",
-          "service",
-          "checks"
-        ],
+        "required": ["status", "message", "service", "checks"],
         "properties": {
           "status": {
             "type": "string",
-            "enum": [
-              "success",
-              "error"
-            ]
+            "enum": ["success", "error"]
           },
           "message": {
             "type": "string"
@@ -1930,21 +1854,14 @@
             "properties": {
               "database": {
                 "type": "object",
-                "required": [
-                  "configured",
-                  "mode",
-                  "ready"
-                ],
+                "required": ["configured", "mode", "ready"],
                 "properties": {
                   "configured": {
                     "type": "boolean"
                   },
                   "mode": {
                     "type": "string",
-                    "enum": [
-                      "postgresql",
-                      "json-fallback"
-                    ]
+                    "enum": ["postgresql", "json-fallback"]
                   },
                   "ready": {
                     "type": "boolean"

@@ -67,6 +67,8 @@ http://localhost:5000/api/docs
 | `PINECONE_API_KEY` | Untuk RAG | — | API key Pinecone. |
 | `PINECONE_INDEX` | Untuk RAG | — | Nama index (dimension 1536, metric cosine). |
 | `PINECONE_NAMESPACE` | Tidak | `rag-docs` | Namespace vektor. Harus sama dengan namespace hasil ingest. |
+| `ML_SERVICE_URL` | Tidak | — | Base URL layanan FastAPI ML Recommender (`ai-ml/service`, mis. `http://localhost:8000`). Kosong = fallback katalog kanonik. |
+| `ML_SERVICE_TIMEOUT_MS` | Tidak | `5000` | Timeout panggilan HTTP ke ML Recommender (ms). |
 | `KONVEKSI_NAME` | Tidak | `Ken Konveksi` | Nama bisnis pada prompt/tool. |
 | `KONVEKSI_CITY` | Tidak | `Bandung & Jabodetabek` | Wilayah layanan. |
 | `OWNER_WHATSAPP_NUMBER` | Tidak | `6281338220515` | Nomor WhatsApp Owner untuk link pesanan. |
