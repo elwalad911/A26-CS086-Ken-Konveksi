@@ -1,9 +1,6 @@
 {
   "compilerOptions": {
-    "baseUrl": ".",
-    "paths": {
-      "@dashboard/*": ["src/dashboard/*"]
-    }
+    "baseUrl": "."
   },
   "include": ["src"]
 }

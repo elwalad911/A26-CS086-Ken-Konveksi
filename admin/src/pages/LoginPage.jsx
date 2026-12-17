@@ -9,7 +9,6 @@ export default function LoginPage({ next = "/" }) {
   const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [remember, setRemember] = useState(true);
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -23,7 +22,7 @@ export default function LoginPage({ next = "/" }) {
     if (!password) return setError("Password belum diisi.");
     setBusy(true);
     try {
-      await login(email, password, remember);
+      await login(email, password);
       navigate(next);
     } catch (err) {
       setError(err.message);
@@ -106,7 +105,7 @@ export default function LoginPage({ next = "/" }) {
                   autoComplete="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@kenkonveksi.com"
+                  placeholder="nama@email.com"
                   className="field pl-10"
                   aria-invalid={!!error}
                 />
@@ -135,7 +134,7 @@ export default function LoginPage({ next = "/" }) {
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
+                  placeholder="Masukkan password"
                   className="field px-10"
                   aria-invalid={!!error}
                 />
@@ -154,20 +153,10 @@ export default function LoginPage({ next = "/" }) {
 
             {forgot && (
               <Notice>
-                Password admin diatur tim developer lewat file{" "}
-                <code>.env.local</code>. Hubungi developer untuk menggantinya.
+                Password admin dikelola di database backend. Hubungi developer
+                untuk melakukan reset akun.
               </Notice>
             )}
-
-            <label className="inline-flex cursor-pointer items-center gap-2.5 text-[13px]">
-              <input
-                type="checkbox"
-                checked={remember}
-                onChange={(e) => setRemember(e.target.checked)}
-                className="size-4 accent-ink"
-              />
-              Ingat saya di perangkat ini
-            </label>
 
             {error && (
               <Notice tone="bad">

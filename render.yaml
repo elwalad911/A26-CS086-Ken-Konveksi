@@ -18,6 +18,8 @@ services:
         value: production
       - key: FRONTEND_URL
         sync: false
+      - key: AUTH_SECRET
+        sync: false
       - key: OPENAI_API_KEY
         sync: false
       - key: OPENAI_CHAT_MODEL
@@ -39,4 +41,8 @@ services:
       - key: KONVEKSI_WHATSAPP_NUMBER
         value: "6281338220515"
       - key: DATABASE_URL
+        sync: false
+      - key: SEED_ADMIN_EMAIL
+        sync: false
+      - key: SEED_ADMIN_PASSWORD
         sync: false

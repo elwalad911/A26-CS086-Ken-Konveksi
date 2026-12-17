@@ -3,7 +3,7 @@
   "info": {
     "title": "KEN KONVEKSI Backend API",
     "version": "1.0.0",
-    "description": "Dokumentasi kontrak API backend KEN KONVEKSI untuk katalog konveksi, simulasi estimasi pesanan, dan AI Consultant berbasis RAG.\n\nBase path: `/api/v1`.\n\nCatatan perilaku:\n- Semua response error memakai bentuk `{ status, message, errors? }`.\n- `GET /api/v1/health` adalah liveness ringan yang melaporkan status konfigurasi layanan (OpenAI, Pinecone, database), bukan ping eksternal.\n- `GET /api/v1/health/ready` adalah readiness check yang benar-benar menguji koneksi database (dengan timeout singkat) dan mengembalikan `503` bila komponen wajib gagal.\n- Katalog memakai PostgreSQL bila `DATABASE_URL` diisi dan fallback ke katalog kanonik (`src/data/catalog.js`) bila kosong/gagal. Chat history disimpan ke tabel PostgreSQL `chat_history` bila `DATABASE_URL` diisi.\n- `POST /api/v1/chat` mendukung response JSON dan streaming SSE (AI SDK UI Message Stream). Setiap turn yang berhasil disimpan ke chat history (`session_id`, `user_message`, `assistant_reply`, `sources_used`, `timestamp`).\n- Jika `OPENAI_API_KEY` belum diisi, mode JSON mengembalikan graceful fallback `200`, sedangkan mode streaming mengembalikan `500` dengan pesan konfigurasi.\n- Harga yang dihasilkan endpoint estimasi bersifat indikatif; harga final dikonfirmasi Owner via WhatsApp."
+    "description": "Dokumentasi kontrak API backend KEN KONVEKSI untuk katalog konveksi, simulasi estimasi pesanan, dan AI Consultant berbasis RAG.\n\nBase path: `/api/v1`.\n\nCatatan perilaku:\n- Semua response error memakai bentuk `{ status, message, errors? }`.\n- `GET /api/v1/health` adalah liveness ringan yang melaporkan status konfigurasi layanan (OpenAI, Pinecone, database), bukan ping eksternal.\n- `GET /api/v1/health/ready` adalah readiness check yang benar-benar menguji koneksi database (dengan timeout singkat) dan mengembalikan `503` bila komponen wajib gagal.\n- Katalog memakai PostgreSQL bila `DATABASE_URL` diisi dan fallback ke katalog kanonik (`src/data/catalog.js`) bila kosong/gagal. Chat history disimpan ke tabel PostgreSQL `chat_history` bila `DATABASE_URL` diisi.\n- `POST /api/v1/chat` mendukung response JSON dan streaming SSE (AI SDK UI Message Stream). Setiap turn yang berhasil disimpan ke chat history (`session_id`, `user_message`, `assistant_reply`, `sources_used`, `timestamp`).\n- Jika `OPENAI_API_KEY` belum diisi, backend tetap menjalankan guardrail deterministik dan mengembalikan graceful fallback `200` (mode JSON maupun streaming) tanpa memanggil OpenAI.\n- Harga yang dihasilkan endpoint estimasi bersifat indikatif; harga final dikonfirmasi Owner via WhatsApp."
   },
   "servers": [
     {
@@ -31,6 +31,10 @@
     {
       "name": "Chat",
       "description": "AI Consultant dengan mode JSON dan streaming SSE."
+    },
+    {
+      "name": "Auth",
+      "description": "Autentikasi admin dashboard berbasis cookie HttpOnly atau Bearer token."
     },
     {
       "name": "Dokumentasi",
@@ -882,6 +886,47 @@
           },
           "503": {
             "description": "Autentikasi belum dikonfigurasi."
+          }
+        }
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Profil admin yang sedang login",
+        "description": "Mengembalikan profil admin dari sesi aktif. Token dibaca dari cookie HttpOnly `ken_dashboard_token` atau header `Authorization: Bearer <token>`, lalu diverifikasi dengan `AUTH_SECRET`.",
+        "operationId": "getCurrentAdmin",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sesi valid; profil admin dikembalikan.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": "success",
+                  "data": {
+                    "user": {
+                      "id": 1,
+                      "email": "admin@kenkonveksi.id",
+                      "name": "Admin Ken Konveksi",
+                      "role": "admin"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau sudah kedaluwarsa."
           }
         }
       }
@@ -1890,6 +1935,18 @@
             }
           }
         }
+      }
+    },
+    "securitySchemes": {
+      "cookieAuth": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "ken_dashboard_token"
+      },
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
       }
     }
   }

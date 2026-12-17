@@ -103,7 +103,12 @@ async function authenticateUser({ email, password }) {
     role: user.role
   };
   const token = signToken(
-    { sub: String(profile.id), email: profile.email, role: profile.role },
+    {
+      sub: String(profile.id),
+      email: profile.email,
+      name: profile.name,
+      role: profile.role
+    },
     SESSION_TTL_SECONDS
   );
 

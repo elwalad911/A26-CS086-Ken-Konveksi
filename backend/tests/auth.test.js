@@ -1,24 +1,32 @@
 process.env.NODE_ENV = 'test';
+process.env.SEED_ADMIN_EMAIL = 'admin-test@kenkonveksi.test';
+process.env.SEED_ADMIN_PASSWORD = 'test-password-123';
 
 const postgres = require('../src/services/database/postgres');
 const schema = require('../src/services/database/schema');
 const {
   hashPassword,
+  signToken,
   verifyToken
 } = require('../src/services/auth/authService');
-const { INITIAL_ADMIN, seedAdmin } = require('../scripts/seedAdmin');
+const {
+  resolveInitialAdmin,
+  seedAdmin
+} = require('../scripts/seedAdmin');
 const app = require('../src/app');
 const { startTestServer, closeServer } = require('./helpers/server');
 
-describe('POST /api/v1/auth/login, /logout & seedAdmin', () => {
+const seededAdmin = resolveInitialAdmin();
+
+describe('POST /api/v1/auth/login, /logout, /me & seedAdmin', () => {
   let server;
   let baseUrl;
   const seededUser = {
     id: 1,
-    email: INITIAL_ADMIN.email,
-    name: INITIAL_ADMIN.name,
-    role: INITIAL_ADMIN.role,
-    password_hash: hashPassword(INITIAL_ADMIN.password)
+    email: seededAdmin.email,
+    name: seededAdmin.name,
+    role: seededAdmin.role,
+    password_hash: hashPassword(seededAdmin.password)
   };
 
   beforeAll(async () => {
@@ -54,18 +62,25 @@ describe('POST /api/v1/auth/login, /logout & seedAdmin', () => {
     delete process.env.AUTH_SECRET;
   });
 
+  it('resolveInitialAdmin menolak SEED_ADMIN_EMAIL/PASSWORD yang kosong', () => {
+    expect(() => resolveInitialAdmin({})).toThrow(/SEED_ADMIN_EMAIL/);
+    expect(() =>
+      resolveInitialAdmin({ SEED_ADMIN_EMAIL: 'admin@example.test' })
+    ).toThrow(/SEED_ADMIN_PASSWORD/);
+  });
+
   it('seedAdmin melakukan insert user dengan password ter-hash (ON CONFLICT DO NOTHING)', async () => {
     const created = await seedAdmin();
 
     expect(created).toEqual({
       id: 1,
-      email: INITIAL_ADMIN.email,
-      name: INITIAL_ADMIN.name,
-      role: INITIAL_ADMIN.role
+      email: seededAdmin.email,
+      name: seededAdmin.name,
+      role: seededAdmin.role
     });
     expect(postgres.query).toHaveBeenCalledWith(
       expect.stringContaining('ON CONFLICT (email) DO NOTHING'),
-      expect.arrayContaining([INITIAL_ADMIN.email])
+      expect.arrayContaining([seededAdmin.email])
     );
   });
 
@@ -74,8 +89,8 @@ describe('POST /api/v1/auth/login, /logout & seedAdmin', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email: INITIAL_ADMIN.email,
-        password: INITIAL_ADMIN.password
+        email: seededAdmin.email,
+        password: seededAdmin.password
       })
     });
 
@@ -89,15 +104,16 @@ describe('POST /api/v1/auth/login, /logout & seedAdmin', () => {
     expect(json.status).toBe('success');
     expect(json.data.user).toEqual({
       id: 1,
-      email: INITIAL_ADMIN.email,
-      name: INITIAL_ADMIN.name,
-      role: INITIAL_ADMIN.role
+      email: seededAdmin.email,
+      name: seededAdmin.name,
+      role: seededAdmin.role
     });
 
     const decoded = verifyToken(json.data.token);
     expect(decoded).not.toBeNull();
-    expect(decoded.email).toBe(INITIAL_ADMIN.email);
+    expect(decoded.email).toBe(seededAdmin.email);
     expect(decoded.role).toBe('admin');
+    expect(decoded.name).toBe(seededAdmin.name);
   });
 
   it('POST /api/v1/auth/logout menghapus cookie sesi', async () => {
@@ -110,12 +126,56 @@ describe('POST /api/v1/auth/login, /logout & seedAdmin', () => {
     expect(setCookie).toContain('ken_dashboard_token=;');
   });
 
+  it('GET /api/v1/auth/me mengembalikan 401 tanpa token atau token tidak valid', async () => {
+    const tanpaToken = await fetch(`${baseUrl}/api/v1/auth/me`);
+    expect(tanpaToken.status).toBe(401);
+    const jsonTanpaToken = await tanpaToken.json();
+    expect(jsonTanpaToken.status).toBe('error');
+
+    const tokenTidakValid = await fetch(`${baseUrl}/api/v1/auth/me`, {
+      headers: { Authorization: 'Bearer token.tidak.valid' }
+    });
+    expect(tokenTidakValid.status).toBe(401);
+  });
+
+  it('GET /api/v1/auth/me mengembalikan 200 dengan token valid via cookie maupun Bearer', async () => {
+    const token = signToken(
+      {
+        sub: String(seededUser.id),
+        email: seededUser.email,
+        name: seededUser.name,
+        role: seededUser.role
+      },
+      3600
+    );
+
+    const viaCookie = await fetch(`${baseUrl}/api/v1/auth/me`, {
+      headers: { Cookie: `ken_dashboard_token=${token}` }
+    });
+    expect(viaCookie.status).toBe(200);
+    const cookieJson = await viaCookie.json();
+    expect(cookieJson.status).toBe('success');
+    expect(cookieJson.data.user).toEqual({
+      id: seededUser.id,
+      email: seededUser.email,
+      name: seededUser.name,
+      role: seededUser.role
+    });
+
+    const viaBearer = await fetch(`${baseUrl}/api/v1/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    expect(viaBearer.status).toBe(200);
+    const bearerJson = await viaBearer.json();
+    expect(bearerJson.data.user.email).toBe(seededUser.email);
+  });
+
   it('mengembalikan 401 saat kata sandi salah', async () => {
     const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email: INITIAL_ADMIN.email,
+        email: seededAdmin.email,
         password: 'wrong-password'
       })
     });
@@ -145,8 +205,8 @@ describe('POST /api/v1/auth/login, /logout & seedAdmin', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email: INITIAL_ADMIN.email,
-        password: INITIAL_ADMIN.password
+        email: seededAdmin.email,
+        password: seededAdmin.password
       })
     });
 

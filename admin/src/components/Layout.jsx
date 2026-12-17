@@ -124,8 +124,8 @@ export function UserMenu() {
             <div className="truncate text-[12px] text-muted">{user?.email}</div>
           </div>
           <button
-            onClick={() => {
-              logout()
+            onClick={async () => {
+              await logout()
               navigate('/login')
             }}
             className="flex w-full cursor-pointer items-center gap-2.5 px-4 py-3 text-[13px] font-medium text-bad hover:bg-paper"

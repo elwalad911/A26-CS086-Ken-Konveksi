@@ -26,20 +26,19 @@ Kedua mode ditandai jelas di UI.
 | Variabel | Default | Keterangan |
 |---|---|---|
 | `VITE_API_URL` | `http://localhost:5000/api/v1` | Base URL backend (sama dengan frontend). |
-| `VITE_ADMIN_EMAIL` | `admin@kenkonveksi.com` | Email login admin. |
-| `VITE_ADMIN_PASSWORD_HASH` | hash dari `admin123` | SHA-256 password. Buat dengan `npm run hash-password -- passwordKamu`. |
-| `VITE_ADMIN_NAME` | `Admin` | Nama yang tampil di panel. |
+| `VITE_API_BASE_URL` | `http://localhost:5000/api/v1` | Alias kompatibilitas untuk `VITE_API_URL`. |
 | `VITE_STREAMLIT_URL` | `https://kendashboard.streamlit.app/?embed=true` | Dashboard analitik tim Data Science. |
 | `VITE_WEBSITE_URL` | `http://localhost:5173` | Website publik (tombol "Lihat website" & tautan produk). |
 
 ## Login
 
-Email + password. Akun demo bila `.env.local` belum diisi: `admin@kenkonveksi.com` / `admin123`.
-Sesi berlaku 8 jam. Setelah 5 kali gagal, login dikunci 60 detik.
+Autentikasi sepenuhnya ditangani backend:
 
-> Backend belum punya endpoint auth, jadi verifikasi masih di browser. Ini cukup untuk demo,
-> tapi **belum aman untuk produksi**. Saat tim menambahkan `POST /auth/login`, cukup ganti
-> fungsi `verify()` di `src/lib/auth.jsx`.
+- `POST /api/v1/auth/login` — verifikasi email/password dan memasang cookie HttpOnly `ken_dashboard_token` (berlaku 7 hari).
+- `GET /api/v1/auth/me` — memeriksa sesi aktif saat halaman dimuat ulang.
+- `POST /api/v1/auth/logout` — menghapus cookie sesi.
+
+Token tidak disimpan di `localStorage`/`sessionStorage`. Pastikan backend dikonfigurasi dengan `DATABASE_URL`, `AUTH_SECRET`, dan akun admin awal dari `SEED_ADMIN_EMAIL` serta `SEED_ADMIN_PASSWORD` (`npm run db:seed-admin` atau `npm run db:init`).
 
 ## Integrasi backend
 
