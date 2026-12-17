@@ -6,7 +6,6 @@ import Highlights from '../components/Highlights'
 import Catalog from '../components/Catalog'
 import Simulator from '../components/Simulator'
 import HowTo from '../components/HowTo'
-import Reviews from '../components/Reviews'
 import Faq from '../components/Faq'
 import Footer from '../components/Footer'
 import KenChat from '../components/KenChat'
@@ -23,52 +22,58 @@ function getInitialProduct() {
   return new URLSearchParams(window.location.search).get('produk') || ''
 }
 
+function getInitialSearch() {
+  return new URLSearchParams(window.location.search).get('q') || ''
+}
+
 export default function LandingPage() {
   const { products, categoryCounts, loading, getProduct } = useCatalog()
   const [category, setCategory] = useState(getInitialCategory)
   const [productSlug, setProductSlug] = useState(getInitialProduct)
+  const [searchQuery, setSearchQuery] = useState(getInitialSearch)
 
-  // Validasi parameter URL setelah katalog termuat (dari server atau fallback).
   useEffect(() => {
     if (loading) return
     if (category !== DEFAULT_CATEGORY && !(category in categoryCounts)) {
       setCategory(DEFAULT_CATEGORY)
     }
-    if (!getProduct(productSlug)) {
+    if (productSlug && !getProduct(productSlug)) {
       setProductSlug(products[0]?.slug ?? '')
     }
   }, [loading, category, categoryCounts, getProduct, productSlug, products])
 
-  // Tautan dari halaman detail membawa pengguna langsung ke bagian simulator.
   useEffect(() => {
-    if (window.location.hash !== '#simulasi') return
-    const timer = window.setTimeout(() => scrollToId('simulasi'), 0)
+    if (window.location.hash !== '#simulasi' && window.location.hash !== '#katalog') return
+    const target = window.location.hash.slice(1)
+    const timer = window.setTimeout(() => scrollToId(target), 0)
     return () => window.clearTimeout(timer)
   }, [])
 
-  // Pilih produk dari kategori -> isi simulator lalu gulir ke sana.
-  const pickProduct = (slug) => {
-    setProductSlug(slug)
-    scrollToId('simulasi')
-  }
-
-  // "Mulai kustom" pada kartu kategori -> pilih produk pertama kategori itu.
   const startCategory = (label) => {
-    const firstProduct = products.find((product) => product.cat === label)
-    if (firstProduct) pickProduct(firstProduct.slug)
+    setCategory(label)
+    setSearchQuery('')
+    scrollToId('katalog')
   }
 
   return (
     <>
-      <Navbar onCategory={setCategory} />
+      <Navbar
+        onCategory={setCategory}
+        onSearch={setSearchQuery}
+        searchQuery={searchQuery}
+      />
       <main>
         <Hero />
         <Categories onStart={startCategory} />
         <Highlights />
-        <Catalog category={category} onCategory={setCategory} />
+        <Catalog
+          category={category}
+          onCategory={setCategory}
+          searchQuery={searchQuery}
+          onSearch={setSearchQuery}
+        />
         <Simulator productSlug={productSlug} onProduct={setProductSlug} />
         <HowTo />
-        <Reviews />
         <Faq />
       </main>
       <Footer />
