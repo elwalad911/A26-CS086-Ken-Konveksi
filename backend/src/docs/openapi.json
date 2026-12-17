@@ -1268,6 +1268,62 @@
             "description": "Wajib. Jumlah pesanan 1-50000 pcs.",
             "example": 24
           },
+          "color": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true,
+            "description": "Opsional. Nama warna kain; ditampilkan di pesan WhatsApp.",
+            "example": "Navy"
+          },
+          "size_breakdown": {
+            "type": "object",
+            "nullable": true,
+            "description": "Opsional. Rincian jumlah per ukuran (S, M, L, XL, XXL, 3XL, 4XL). Ukuran jumbo memengaruhi surcharge.",
+            "additionalProperties": false,
+            "properties": {
+              "S": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000
+              },
+              "M": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000
+              },
+              "L": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000
+              },
+              "XL": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000
+              },
+              "XXL": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000
+              },
+              "3XL": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000
+              },
+              "4XL": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50000
+              }
+            },
+            "example": {
+              "S": 2,
+              "M": 8,
+              "L": 10,
+              "XL": 4
+            }
+          },
           "notes": {
             "type": "string",
             "maxLength": 500,

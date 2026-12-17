@@ -29,6 +29,8 @@ const calculateOrderEstimate = async (req, res, next) => {
     product_slug,
     fabric_code,
     quantity,
+    color,
+    size_breakdown,
     notes
   } = value;
 
@@ -64,14 +66,25 @@ const calculateOrderEstimate = async (req, res, next) => {
 
     // Satu-satunya sumber perhitungan harga: pricingService.
     // AI tool `calculateKonveksiQuote` memanggil fungsi yang sama.
-    const quote = calculateQuote({
+    const quoteInput = {
       productId: product.slug,
       fabricId: fabric.code,
       quantity
-    });
+    };
+    if (
+      size_breakdown &&
+      typeof size_breakdown === 'object' &&
+      Object.values(size_breakdown).some(
+        (count) => typeof count === 'number' && count > 0
+      )
+    ) {
+      quoteInput.sizeBreakdown = size_breakdown;
+    }
+    const quote = calculateQuote(quoteInput);
 
     const estimatedTotal = quote.totalPrice;
     const estimatedWorkDays = `${quote.estimatedDaysMin}-${quote.estimatedDaysMax} hari kerja`;
+    const normalizedColor = typeof color === 'string' ? color.trim() : '';
 
     const formatted_message = [
       'Halo KEN KONVEKSI, saya ingin berkonsultasi & mengajukan estimasi pesanan kustom dari Web Katalog:',
@@ -80,7 +93,11 @@ const calculateOrderEstimate = async (req, res, next) => {
       `*Instansi/Brand:* ${organization_name || '-'}`,
       `*Kategori Produk:* ${product.name}`,
       `*Pilihan Bahan:* ${fabric.name}`,
+      ...(normalizedColor ? [`*Warna Kain:* ${normalizedColor}`] : []),
       `*Jumlah Pesanan:* ${quantity} pcs`,
+      ...(quote.sizeBreakdownSummary
+        ? [`*Rincian Ukuran:* ${quote.sizeBreakdownSummary}`]
+        : []),
       `*Detail Tambahan:* ${notes || 'Tidak ada catatan tambahan'}`,
       '',
       `*Estimasi Total:* Rp ${formatRupiah(estimatedTotal)}`,
