@@ -1,14 +1,8 @@
 const {
-  createUIMessageStream,
-  generateText,
-  pipeUIMessageStreamToResponse,
-  stepCountIs,
-  streamText
-} = require('ai');
-const {
   getKonveksiConfig,
   KONVEKSI_FABRICS
 } = require('../konveksi/catalog');
+const { loadAiSdk } = require('./aiSdk');
 const {
   buildGuardrailRejectionMessage,
   evaluateMessageGuardrail
@@ -78,6 +72,7 @@ function buildKonveksiSystemPrompt(orderDraft, memoryPromptSection) {
     '- Jawab langsung tanpa memanggil tool jika data sudah tersedia di system prompt (identitas bisnis, lokasi, tanggal hari ini, riwayat/ringkasan percakapan, atau draft order) atau hanya berupa sapaan/konfirmasi singkat.',
     '- Jangan selalu memanggil `searchKnowledgeBase`. Gunakan `searchKnowledgeBase` hanya jika data yang dibutuhkan tidak ada di system prompt dan termasuk dalam isi knowledge base di atas; sebutkan sumber dokumen jika digunakan.',
     '- Gunakan `getKonveksiCatalog` untuk mengambil daftar terstruktur produk, bahan, metode cetak, diskon, dan size chart.',
+    '- Gunakan `recommendKonveksiProducts` saat pelanggan meminta rekomendasi produk berdasarkan budget per pcs, jumlah pesanan, tujuan pemakaian (`useCase`), lingkungan (`environment`), atau prioritas (`priority`) — terutama untuk kategori Celana, Jaket, Kemeja, dan Bordir dari model ML. Jika budget belum disebut namun user meminta rekomendasi berbasis budget/kebutuhan, tanyakan budget per pcs & jumlahnya dengan singkat terlebih dahulu. Bila hasil memiliki `canonicalProductSlug`, tawarkan untuk menghitung estimasi rinci dengan `calculateKonveksiQuote`.',
     '- Wajib panggil `calculateKonveksiQuote` (jangan hitung manual) saat pelanggan meminta estimasi biaya atau memberikan spesifikasi & jumlah pesanan.',
     '- Untuk pemesanan, kumpulkan data order langsung di chat dan wajib panggil `prepareKonveksiOrder` dengan menggabungkan seluruh data yang sudah terkumpul (termasuk dari draft tersimpan). Jika `readyToSend` bernilai `false`, tanyakan field pada `missingFields`. Jika `true`, sampaikan ringkasan singkat dan arahkan pelanggan menekan tombol **Order ke wa** di bawah pesan.',
     '',
@@ -130,6 +125,7 @@ function extractAgentArtifacts(toolResults, replyText) {
   const fabricsSet = new Set();
   let latestQuote = null;
   let latestOrder = null;
+  let latestRecommendations = null;
 
   for (const item of toolResults) {
     const output = item?.output;
@@ -155,6 +151,24 @@ function extractAgentArtifacts(toolResults, replyText) {
       sourcesSet.add('konveksi_order_draft');
     } else if (item.toolName === 'getKonveksiCatalog') {
       sourcesSet.add('konveksi_catalog');
+    } else if (item.toolName === 'recommendKonveksiProducts') {
+      latestRecommendations = output;
+      sourcesSet.add(output.source || 'ml_recommender');
+      if (Array.isArray(output.recommendations)) {
+        for (const rec of output.recommendations) {
+          if (rec?.canonicalFabricCode && KONVEKSI_FABRICS[rec.canonicalFabricCode]) {
+            fabricsSet.add(rec.canonicalFabricCode);
+          } else if (rec?.material) {
+            const matLower = String(rec.material).toLowerCase();
+            const matchedFabric = Object.values(KONVEKSI_FABRICS).find(
+              (f) =>
+                f.name.toLowerCase().includes(matLower) ||
+                matLower.includes(f.code.toLowerCase())
+            );
+            if (matchedFabric) fabricsSet.add(matchedFabric.id);
+          }
+        }
+      }
     }
   }
 
@@ -173,7 +187,8 @@ function extractAgentArtifacts(toolResults, replyText) {
     sources:
       sourcesSet.size > 0 ? Array.from(sourcesSet) : ['ai_knowledge_base'],
     quote: latestQuote,
-    order: latestOrder
+    order: latestOrder,
+    recommendations: latestRecommendations
   };
 }
 
@@ -185,6 +200,12 @@ async function streamAgentChat({
   onFinish,
   deps = {}
 }) {
+  const {
+    createUIMessageStream,
+    pipeUIMessageStreamToResponse,
+    stepCountIs,
+    streamText
+  } = await loadAiSdk();
   const config = getKonveksiConfig();
   const guardrail = await evaluateMessageGuardrail({
     messages,
@@ -232,7 +253,10 @@ async function streamAgentChat({
     return;
   }
 
-  const tools = createAiTools(orderDraft, { getVectorStore: deps.getVectorStore });
+  const tools = createAiTools(orderDraft, {
+    getVectorStore: deps.getVectorStore,
+    recommendProducts: deps.recommendProducts
+  });
   const memoryResult = await prepareSmartMemoryContext({
     messages,
     previousMemory: memoryState,
@@ -247,6 +271,7 @@ async function streamAgentChat({
   );
 
   const streamTextFn = deps.streamText || streamText;
+  const model = deps.model || (await getChatModel());
   const stream = createUIMessageStream({
     execute: ({ writer }) => {
       writer.write({
@@ -256,7 +281,7 @@ async function streamAgentChat({
       });
 
       const result = streamTextFn({
-        model: deps.model || getChatModel(),
+        model,
         system: systemPrompt,
         messages: memoryResult.modelMessages,
         tools,
@@ -323,12 +348,16 @@ async function runAgentChat({
       sources: ['guardrail'],
       quote: null,
       order: null,
+      recommendations: null,
       memoryState: memoryState ?? null,
       toolCalls: []
     };
   }
 
-  const tools = createAiTools(orderDraft, { getVectorStore: deps.getVectorStore });
+  const tools = createAiTools(orderDraft, {
+    getVectorStore: deps.getVectorStore,
+    recommendProducts: deps.recommendProducts
+  });
   const memoryResult = await prepareSmartMemoryContext({
     messages,
     previousMemory: memoryState,
@@ -342,9 +371,11 @@ async function runAgentChat({
     memoryResult.memoryPromptSection
   );
 
+  const { generateText, stepCountIs } = await loadAiSdk();
   const generateTextFn = deps.generateText || generateText;
+  const model = deps.model || (await getChatModel());
   const result = await generateTextFn({
-    model: deps.model || getChatModel(),
+    model,
     system: systemPrompt,
     messages: memoryResult.modelMessages,
     tools,
@@ -366,6 +397,7 @@ async function runAgentChat({
     sources: artifacts.sources,
     quote: artifacts.quote,
     order: artifacts.order,
+    recommendations: artifacts.recommendations,
     memoryState: memoryResult.updatedMemory,
     toolCalls: allToolResults.map((tr) => ({
       toolCallId: tr.toolCallId,

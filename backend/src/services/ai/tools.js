@@ -1,5 +1,5 @@
-const { tool } = require('ai');
 const Joi = require('joi');
+const tool = (definition) => definition;
 const {
   buildWhatsAppOrderMessage,
   buildWhatsAppUrl,
@@ -13,6 +13,14 @@ const {
   PRINT_METHODS
 } = require('../konveksi/catalog');
 const { getVectorStore } = require('../rag');
+const {
+  ML_ENVIRONMENTS,
+  ML_MATERIAL_PROVIDERS,
+  ML_PRIORITIES,
+  ML_SERVICE_TYPES,
+  ML_USE_CASES,
+  recommendProducts
+} = require('../ml');
 const { joiToAiSchema } = require('./schema');
 
 const PRODUCT_IDS = Object.keys(KONVEKSI_PRODUCTS);
@@ -34,6 +42,7 @@ const optionalString = (description) =>
 
 function createAiTools(storedOrderDraft, deps = {}) {
   const vectorStoreResolver = deps.getVectorStore || getVectorStore;
+  const recommendProductsFn = deps.recommendProducts || recommendProducts;
 
   return {
     searchKnowledgeBase: tool({
@@ -102,6 +111,85 @@ function createAiTools(storedOrderDraft, deps = {}) {
           appliedFilter: categoryFilter
         };
       }
+    }),
+
+    recommendKonveksiProducts: tool({
+      description:
+        'Rekomendasikan produk konveksi terbaik (Top-K) menggunakan model Machine Learning Ken Konveksi berdasarkan budget per pcs, jumlah pesanan, kategori produk, jenis layanan, penyedia bahan, tujuan penggunaan (useCase), lingkungan pemakaian (environment), dan prioritas pelanggan.',
+      inputSchema: joiToAiSchema(
+        Joi.object({
+          budgetPerPcs: Joi.number()
+            .integer()
+            .min(1000)
+            .required()
+            .description('Budget per pcs dalam Rupiah (contoh: 100000).'),
+          quantity: Joi.number()
+            .integer()
+            .min(1)
+            .max(100000)
+            .required()
+            .description('Jumlah pesanan dalam pcs.'),
+          productCategory: Joi.string()
+            .valid(
+              'Celana',
+              'Jaket',
+              'Kemeja',
+              'Bordir',
+              'Kaos',
+              'Polo',
+              'Seragam',
+              'Totebag',
+              'Semua'
+            )
+            .required()
+            .description(
+              "Kategori produk (gunakan 'Celana', 'Jaket', 'Kemeja', 'Bordir', 'Kaos', 'Polo', 'Seragam', 'Totebag', atau 'Semua' jika pelanggan belum spesifik)."
+            ),
+          serviceType: Joi.string()
+            .valid(...ML_SERVICE_TYPES)
+            .default('Produksi')
+            .optional()
+            .description(
+              "Jenis layanan: 'Produksi' (buat baru custom), 'Stok' (beli stok jadi), 'Ongkos proses' (jasa jahit/proses), atau 'Bordir'."
+            ),
+          materialProvider: Joi.string()
+            .valid(...ML_MATERIAL_PROVIDERS)
+            .default('Konveksi')
+            .optional()
+            .description(
+              "Penyedia bahan kain: 'Konveksi' (bahan dari Ken Konveksi) atau 'Pelanggan' (bahan dibawa sendiri)."
+            ),
+          useCase: Joi.string()
+            .valid(...ML_USE_CASES)
+            .default('komunitas')
+            .optional()
+            .description('Konteks atau tujuan penggunaan produk.'),
+          environment: Joi.string()
+            .valid(...ML_ENVIRONMENTS)
+            .default('santai_harian')
+            .optional()
+            .description('Lingkungan atau kondisi cuaca pemakaian produk.'),
+          priority: Joi.string()
+            .valid(...ML_PRIORITIES)
+            .default('adem_nyaman')
+            .optional()
+            .description('Prioritas utama pelanggan.'),
+          topK: Joi.number()
+            .integer()
+            .min(1)
+            .max(10)
+            .default(3)
+            .optional()
+            .description('Jumlah rekomendasi teratas yang dikembalikan (default: 3).'),
+          budgetTolerance: Joi.number()
+            .min(1)
+            .max(3)
+            .default(1.1)
+            .optional()
+            .description('Faktor toleransi budget (default: 1.10 = +10%).')
+        })
+      ),
+      execute: async (input) => recommendProductsFn(input)
     }),
 
     calculateKonveksiQuote: tool({

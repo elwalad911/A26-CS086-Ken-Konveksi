@@ -19,7 +19,6 @@ function clearExternalServices() {
   delete process.env.OPENAI_API_KEY;
   delete process.env.AI_API_KEY;
   delete process.env.DATABASE_URL;
-  delete process.env.CHAT_HISTORY_FILE;
 }
 
 describe('Keamanan CORS', () => {

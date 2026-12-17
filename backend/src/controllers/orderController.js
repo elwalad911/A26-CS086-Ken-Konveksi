@@ -6,6 +6,11 @@ const formatRupiah = (angka) => {
   return new Intl.NumberFormat('id-ID').format(angka);
 };
 
+// Flag opsional. Default "false" agar perilaku lama (200 + warning) tetap.
+// Bila "true", pesanan di bawah MOQ produk ditolak dengan HTTP 400.
+const isStrictMoqEnabled = () =>
+  String(process.env.STRICT_MOQ || '').trim().toLowerCase() === 'true';
+
 const calculateOrderEstimate = async (req, res, next) => {
   const { error, value } = estimateSchema.validate(req.body, {
     abortEarly: false
@@ -44,6 +49,16 @@ const calculateOrderEstimate = async (req, res, next) => {
       return res.status(404).json({
         status: 'error',
         message: `Jenis bahan dengan kode '${fabric_code}' tidak ditemukan`
+      });
+    }
+
+    if (isStrictMoqEnabled() && quantity < product.min_order) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Validasi input gagal',
+        errors: [
+          `Minimal order (MOQ) untuk produk ini adalah ${product.min_order} pcs`
+        ]
       });
     }
 

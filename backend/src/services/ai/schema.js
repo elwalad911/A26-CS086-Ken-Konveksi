@@ -1,7 +1,17 @@
-const { jsonSchema } = require('ai');
+const AI_SCHEMA_SYMBOL = Symbol.for('vercel.ai.schema');
 
 function joiToAiSchema(joiSchema) {
-  return jsonSchema(() => joiSchema['~standard'].jsonSchema.input(), {
+  let cachedJsonSchema;
+
+  return {
+    [AI_SCHEMA_SYMBOL]: true,
+    _type: undefined,
+    get jsonSchema() {
+      if (cachedJsonSchema === undefined) {
+        cachedJsonSchema = joiSchema['~standard'].jsonSchema.input();
+      }
+      return cachedJsonSchema;
+    },
     validate: (value) => {
       const { error, value: validatedValue } = joiSchema.validate(value);
       if (error) {
@@ -9,7 +19,7 @@ function joiToAiSchema(joiSchema) {
       }
       return { success: true, value: validatedValue };
     }
-  });
+  };
 }
 
 module.exports = { joiToAiSchema };

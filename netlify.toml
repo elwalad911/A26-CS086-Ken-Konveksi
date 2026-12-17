@@ -1,0 +1,31 @@
+[build]
+  base = "."
+  command = "npm --prefix backend ci --omit=dev && npm --prefix frontend ci && VITE_API_URL=${VITE_API_URL:-/api/v1} npm --prefix frontend run build"
+  publish = "frontend/dist"
+  functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+[functions]
+  node_bundler = "nft"
+  included_files = ["backend/db/schema.sql"]
+
+# Proxy API v1 dan Swagger Docs ke Netlify Function Express backend
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+  force = true
+
+# fallback route frontend (misalnya /produk/:slug)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[dev]
+  command = "VITE_API_URL=/api/v1 npm --prefix frontend run dev"
+  targetPort = 5173
+  framework = "vite"
+  autoLaunch = false

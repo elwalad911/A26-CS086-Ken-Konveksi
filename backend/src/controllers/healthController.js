@@ -4,6 +4,10 @@ const {
   getPineconeNamespace,
   isPineconeConfigured
 } = require('../services/rag');
+const {
+  getMlRecommenderTimeoutMs,
+  isMlRecommenderConfigured
+} = require('../services/ml');
 const { checkDatabaseConnection } = require('../services/database/postgres');
 
 const READINESS_TIMEOUT_MS = Number(process.env.READINESS_TIMEOUT_MS || 2000);
@@ -45,6 +49,10 @@ const getHealth = (req, res) => {
       pinecone: {
         configured: isPineconeConfigured(),
         namespace: getPineconeNamespace()
+      },
+      ml_recommender: {
+        configured: isMlRecommenderConfigured(),
+        timeout_ms: getMlRecommenderTimeoutMs()
       },
       database: {
         mode: databaseMode,

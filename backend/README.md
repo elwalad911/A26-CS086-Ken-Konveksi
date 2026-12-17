@@ -67,6 +67,8 @@ http://localhost:5000/api/docs
 | `PINECONE_API_KEY` | Untuk RAG | — | API key Pinecone. |
 | `PINECONE_INDEX` | Untuk RAG | — | Nama index (dimension 1536, metric cosine). |
 | `PINECONE_NAMESPACE` | Tidak | `rag-docs` | Namespace vektor. Harus sama dengan namespace hasil ingest. |
+| `ML_SERVICE_URL` | Tidak | — | Base URL layanan FastAPI ML Recommender (`ai-ml/service`, mis. `http://localhost:8000`). Kosong = fallback katalog kanonik. |
+| `ML_SERVICE_TIMEOUT_MS` | Tidak | `5000` | Timeout panggilan HTTP ke ML Recommender (ms). |
 | `KONVEKSI_NAME` | Tidak | `Ken Konveksi` | Nama bisnis pada prompt/tool. |
 | `KONVEKSI_CITY` | Tidak | `Bandung & Jabodetabek` | Wilayah layanan. |
 | `OWNER_WHATSAPP_NUMBER` | Tidak | `6281338220515` | Nomor WhatsApp Owner untuk link pesanan. |
@@ -75,7 +77,6 @@ http://localhost:5000/api/docs
 | `DATABASE_SSL` | Tidak | `false` | `true`/`require` untuk Neon/Supabase. `?sslmode=require` juga otomatis mengaktifkan SSL. |
 | `DATABASE_POOL_MAX` | Tidak | `5` | Maksimum koneksi pool. |
 | `DATABASE_CONNECT_TIMEOUT_MS` | Tidak | `5000` | Timeout koneksi database. |
-| `CHAT_HISTORY_FILE` | Tidak | `src/data/chat_history.json` | Lokasi file fallback chat history. |
 | `READINESS_TIMEOUT_MS` | Tidak | `2000` | Timeout readiness check database (ms). |
 | `RATE_LIMIT_WINDOW_MS` | Tidak | `900000` | Jendela rate limit (ms), default 15 menit. |
 | `RATE_LIMIT_MAX` | Tidak | `100` | Maks request global per IP per jendela. |
@@ -354,7 +355,7 @@ Namespace default adalah `rag-docs` dan dapat diubah lewat `PINECONE_NAMESPACE`.
 Backend mendukung PostgreSQL dengan **graceful fallback** ke katalog kanonik & JSON lokal.
 
 - `DATABASE_URL` kosong atau koneksi gagal → katalog memakai `src/data/catalog.js` (single source of truth).
-- Chat history → PostgreSQL `chat_history` bila tersedia, atau `src/data/chat_history.json`.
+- Chat history → disimpan ke tabel PostgreSQL `chat_history` bila `DATABASE_URL` dikonfigurasi (dilewati bila `DATABASE_URL` kosong).
 - Kegagalan penyimpanan chat tidak pernah memutus response chatbot.
 
 ### Inisialisasi schema & seed
@@ -383,8 +384,6 @@ Setiap turn chat yang berhasil disimpan dengan field:
 ```
 
 `session_id` dapat dikirim di body. Bila kosong, server memakai `id`/`messageId`/header `x-session-id`, atau membuat UUID.
-
-File `chat_history.json` di-ignore oleh Git karena dapat berisi data pelanggan.
 
 ---
 

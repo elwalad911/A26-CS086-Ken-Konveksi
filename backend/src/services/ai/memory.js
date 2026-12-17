@@ -1,5 +1,5 @@
-const { convertToModelMessages, generateText, pruneMessages } = require('ai');
 const { formatRupiah } = require('../konveksi/catalog');
+const { loadAiSdk } = require('./aiSdk');
 const { getChatModel } = require('./openai');
 
 const RECENT_WINDOW_MESSAGES = 6;
@@ -109,6 +109,22 @@ function summarizeToolPartsCompact(message) {
           ? '[Order: siap kirim WA]'
           : `[Order: kurang ${(o.missingFields || []).join(', ')}]`
       );
+    } else if (
+      part.type === 'tool-recommendKonveksiProducts' &&
+      part.state === 'output-available' &&
+      part.output &&
+      typeof part.output === 'object'
+    ) {
+      const recs = Array.isArray(part.output.recommendations)
+        ? part.output.recommendations
+        : [];
+      if (recs.length > 0) {
+        const topList = recs
+          .slice(0, 3)
+          .map((r) => `${r.productName || r.productCode} (${formatRupiah(r.estimatedUnitPrice || 0)})`)
+          .join(', ');
+        notes.push(`[Rekomendasi ML: ${topList}]`);
+      }
     }
   }
   return notes;
@@ -208,15 +224,17 @@ function extractDeterministicKeyFacts(messages, previousFacts, orderDraft) {
 async function summarizeEvictedMessages(
   previousSummary,
   evictedMessages,
-  generateTextFn = generateText
+  generateTextFn
 ) {
   const transcript = evictedMessages
     .map(serializeMessageForSummary)
     .join('\n');
 
   try {
-    const { text } = await generateTextFn({
-      model: getChatModel(),
+    const { generateText: defaultGenerateText } = await loadAiSdk();
+    const resolveGenerateText = generateTextFn || defaultGenerateText;
+    const { text } = await resolveGenerateText({
+      model: await getChatModel(),
       temperature: 0,
       maxOutputTokens: 240,
       system: [
@@ -294,7 +312,7 @@ async function prepareSmartMemoryContext(options) {
     previousMemory,
     orderDraft,
     tools,
-    generateTextFn = generateText
+    generateTextFn
   } = options;
 
   const baseMemory = {
@@ -387,6 +405,7 @@ async function prepareSmartMemoryContext(options) {
     orderDraft
   );
 
+  const { convertToModelMessages, pruneMessages } = await loadAiSdk();
   const clampedWindow = clampHistoricalText(windowMessages);
   const rawModelMessages = await convertToModelMessages(clampedWindow, {
     tools
@@ -402,7 +421,11 @@ async function prepareSmartMemoryContext(options) {
       },
       {
         type: 'before-last-3-messages',
-        tools: ['calculateKonveksiQuote', 'prepareKonveksiOrder']
+        tools: [
+          'calculateKonveksiQuote',
+          'prepareKonveksiOrder',
+          'recommendKonveksiProducts'
+        ]
       }
     ],
     emptyMessages: 'remove'
