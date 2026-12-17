@@ -109,6 +109,22 @@ function summarizeToolPartsCompact(message) {
           ? '[Order: siap kirim WA]'
           : `[Order: kurang ${(o.missingFields || []).join(', ')}]`
       );
+    } else if (
+      part.type === 'tool-recommendKonveksiProducts' &&
+      part.state === 'output-available' &&
+      part.output &&
+      typeof part.output === 'object'
+    ) {
+      const recs = Array.isArray(part.output.recommendations)
+        ? part.output.recommendations
+        : [];
+      if (recs.length > 0) {
+        const topList = recs
+          .slice(0, 3)
+          .map((r) => `${r.productName || r.productCode} (${formatRupiah(r.estimatedUnitPrice || 0)})`)
+          .join(', ');
+        notes.push(`[Rekomendasi ML: ${topList}]`);
+      }
     }
   }
   return notes;
@@ -405,7 +421,11 @@ async function prepareSmartMemoryContext(options) {
       },
       {
         type: 'before-last-3-messages',
-        tools: ['calculateKonveksiQuote', 'prepareKonveksiOrder']
+        tools: [
+          'calculateKonveksiQuote',
+          'prepareKonveksiOrder',
+          'recommendKonveksiProducts'
+        ]
       }
     ],
     emptyMessages: 'remove'
