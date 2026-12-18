@@ -9,14 +9,34 @@ require('dotenv').config({
 });
 
 const postgres = require('../src/services/database/postgres');
-const { getSchemaSql } = require('../src/services/database/schema');
 const { hashPassword } = require('../src/services/auth/authService');
 
 const DEFAULT_ADMIN_NAME = 'Admin Ken Konveksi';
 const DEFAULT_ADMIN_ROLE = 'admin';
+const ALLOWED_ADMIN_ROLES = new Set(['admin', 'owner', 'staff']);
+
+function normalizeAdminEmail(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase();
+}
+
+function normalizeAdminRole(value) {
+  const role = String(value || DEFAULT_ADMIN_ROLE)
+    .trim()
+    .toLowerCase();
+
+  if (!ALLOWED_ADMIN_ROLES.has(role)) {
+    throw new Error(
+      `Role "${value}" tidak valid. Gunakan salah satu: admin, owner, staff.`
+    );
+  }
+
+  return role;
+}
 
 function resolveInitialAdmin(env = process.env) {
-  const email = String(env.SEED_ADMIN_EMAIL || '').trim();
+  const email = normalizeAdminEmail(env.SEED_ADMIN_EMAIL);
   const password = String(env.SEED_ADMIN_PASSWORD || '');
 
   const missing = [];
@@ -30,22 +50,26 @@ function resolveInitialAdmin(env = process.env) {
   }
 
   return {
-    email: email.toLowerCase(),
+    email,
     password,
-    name: String(env.SEED_ADMIN_NAME || DEFAULT_ADMIN_NAME).trim() || DEFAULT_ADMIN_NAME,
-    role: String(env.SEED_ADMIN_ROLE || DEFAULT_ADMIN_ROLE).trim() || DEFAULT_ADMIN_ROLE
+    name:
+      String(env.SEED_ADMIN_NAME || DEFAULT_ADMIN_NAME).trim() ||
+      DEFAULT_ADMIN_NAME,
+    role: normalizeAdminRole(env.SEED_ADMIN_ROLE || DEFAULT_ADMIN_ROLE)
   };
 }
 
 async function seedAdmin(admin) {
   const target = admin || resolveInitialAdmin();
+  const email = normalizeAdminEmail(target.email);
   const passwordHash = hashPassword(target.password);
+  const role = normalizeAdminRole(target.role);
   const { rows } = await postgres.query(
-    `INSERT INTO users (email, password_hash, name, role)
-     VALUES ($1, $2, $3, $4)
+    `INSERT INTO public.users (email, password_hash, name, role)
+     VALUES (lower(btrim($1)), $2, $3, $4)
      ON CONFLICT (email) DO NOTHING
      RETURNING id, email, name, role`,
-    [target.email.trim().toLowerCase(), passwordHash, target.name, target.role]
+    [email, passwordHash, target.name, role]
   );
 
   return rows[0] ?? null;
@@ -60,7 +84,6 @@ async function main() {
     );
   }
 
-  await postgres.query(getSchemaSql());
   const created = await seedAdmin(admin);
 
   if (created) {

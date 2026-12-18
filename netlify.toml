@@ -9,7 +9,6 @@
 
 [functions]
   node_bundler = "nft"
-  included_files = ["backend/db/schema.sql"]
 
 # Proxy API v1 dan Swagger Docs ke Netlify Function Express backend
 [[redirects]]

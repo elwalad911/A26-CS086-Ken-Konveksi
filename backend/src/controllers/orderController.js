@@ -72,6 +72,15 @@ const calculateOrderEstimate = async (req, res, next) => {
       quantity
     };
     if (
+      product.fabric_prices &&
+      typeof product.fabric_prices === 'object' &&
+      Object.keys(product.fabric_prices).length > 0
+    ) {
+      // Harga dari pricing_rules live (jika ada) mengalahkan harga statis
+      // catalog.js. calculateQuote tetap backward compatible tanpa override.
+      quoteInput.fabricPricesOverride = product.fabric_prices;
+    }
+    if (
       size_breakdown &&
       typeof size_breakdown === 'object' &&
       Object.values(size_breakdown).some(

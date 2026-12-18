@@ -3,7 +3,6 @@ process.env.SEED_ADMIN_EMAIL = 'admin-test@kenkonveksi.test';
 process.env.SEED_ADMIN_PASSWORD = 'test-password-123';
 
 const postgres = require('../src/services/database/postgres');
-const schema = require('../src/services/database/schema');
 const {
   hashPassword,
   signToken,
@@ -26,6 +25,7 @@ describe('POST /api/v1/auth/login, /logout, /me & seedAdmin', () => {
     email: seededAdmin.email,
     name: seededAdmin.name,
     role: seededAdmin.role,
+    is_active: true,
     password_hash: hashPassword(seededAdmin.password)
   };
 
@@ -40,15 +40,16 @@ describe('POST /api/v1/auth/login, /logout, /me & seedAdmin', () => {
   beforeEach(() => {
     process.env.AUTH_SECRET = 'test-auth-secret';
     jest.spyOn(postgres, 'isDatabaseConfigured').mockReturnValue(true);
-    jest.spyOn(schema, 'ensureDatabaseSchema').mockResolvedValue(true);
     jest.spyOn(postgres, 'query').mockImplementation(async (sql, params) => {
-      if (sql.includes('FROM users')) {
-        const email = String(params?.[0] || '').toLowerCase();
+      if (sql.includes('FROM public.users')) {
+        const email = String(params?.[0] || '')
+          .trim()
+          .toLowerCase();
         return {
           rows: email === seededUser.email ? [seededUser] : []
         };
       }
-      if (sql.includes('INSERT INTO users')) {
+      if (sql.includes('INSERT INTO public.users')) {
         return {
           rows: [{ id: 1, email: params[0], name: params[2], role: params[3] }]
         };
@@ -78,6 +79,10 @@ describe('POST /api/v1/auth/login, /logout, /me & seedAdmin', () => {
       name: seededAdmin.name,
       role: seededAdmin.role
     });
+    expect(postgres.query).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO public.users'),
+      expect.arrayContaining([seededAdmin.email])
+    );
     expect(postgres.query).toHaveBeenCalledWith(
       expect.stringContaining('ON CONFLICT (email) DO NOTHING'),
       expect.arrayContaining([seededAdmin.email])
@@ -211,5 +216,91 @@ describe('POST /api/v1/auth/login, /logout, /me & seedAdmin', () => {
     });
 
     expect(res.status).toBe(503);
+  });
+
+  it('menerima email huruf besar dan spasi di sekitar alamat', async () => {
+    const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: `  ${seededAdmin.email.toUpperCase()}  `,
+        password: seededAdmin.password
+      })
+    });
+
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.data.user.email).toBe(seededAdmin.email);
+    expect(postgres.query).toHaveBeenCalledWith(
+      expect.stringContaining('FROM public.users'),
+      expect.any(Array)
+    );
+  });
+
+  it('menolak user dengan is_active = false memakai 401 generik', async () => {
+    postgres.query.mockImplementation(async (sql) => {
+      if (sql.includes('FROM public.users')) {
+        return { rows: [{ ...seededUser, is_active: false }] };
+      }
+      return { rows: [] };
+    });
+
+    const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: seededAdmin.email,
+        password: seededAdmin.password
+      })
+    });
+
+    expect(res.status).toBe(401);
+    const json = await res.json();
+    expect(json.message).toMatch(/Email atau kata sandi salah/);
+  });
+
+  it('meng-cast id bigint (string dari pg) menjadi Number', async () => {
+    postgres.query.mockImplementation(async (sql) => {
+      if (sql.includes('FROM public.users')) {
+        return { rows: [{ ...seededUser, id: '42' }] };
+      }
+      return { rows: [] };
+    });
+
+    const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: seededAdmin.email,
+        password: seededAdmin.password
+      })
+    });
+
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.data.user.id).toBe(42);
+    expect(typeof json.data.user.id).toBe('number');
+  });
+
+  it('mengembalikan 503 ramah saat query database gagal tanpa membocorkan hash', async () => {
+    postgres.query.mockRejectedValueOnce(
+      Object.assign(new Error('connection refused'), {
+        code: 'ECONNREFUSED'
+      })
+    );
+
+    const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: seededAdmin.email,
+        password: seededAdmin.password
+      })
+    });
+
+    expect(res.status).toBe(503);
+    const raw = await res.text();
+    expect(raw).not.toMatch(/password_hash|password/i);
+    expect(JSON.parse(raw).message).toMatch(/tidak dapat dijangkau/);
   });
 });
