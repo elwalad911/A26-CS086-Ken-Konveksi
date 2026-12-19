@@ -110,7 +110,7 @@ Catatan `AUTH_SECRET`:
 | `GET` | `/api/v1/health/ready` | Readiness database (`SELECT 1`, timeout `READINESS_TIMEOUT_MS`). `503` bila gagal. Tanpa `DATABASE_URL`, mode `json-fallback` dianggap siap. |
 | `GET` | `/api/v1/products` | Daftar produk dari katalog kanonik. Filter `?category=` case-insensitive: `kaos`, `polo`, `kemeja`, `jaket`, `seragam`, `totebag` (slug/alias juga diterima). |
 | `GET` | `/api/v1/products/:slug` | Detail produk. `404` bila slug tidak ada. |
-| `GET` | `/api/v1/fabrics` | Daftar bahan kain dan `price_modifier`. |
+| `GET` | `/api/v1/fabrics` | Daftar bahan kain aktif dari tabel `materials` (termasuk `gsm` dan rekomendasi pemakaian). |
 | `POST` | `/api/v1/orders/estimate` | Estimasi harga + rincian `quote` + pesan & URL WhatsApp. Mendukung `color` dan `size_breakdown`. |
 | `POST` | `/api/v1/chat` | AI Consultant: JSON atau streaming SSE. |
 | `POST` | `/api/v1/auth/login` | Login admin; memasang cookie HttpOnly dan mengembalikan token. |
@@ -147,16 +147,19 @@ Admin Panel memakai autentikasi backend berbasis PostgreSQL. Tidak ada kredensia
 
 ### Membuat admin awal
 
+Prasyarat: migration Supabase di `backend/db/migrations/` sudah diterapkan ke project. `backend/db/schema.sql` hanya snapshot dokumentasi, bukan auto-DDL.
+
 ```bash
 cd backend
 # isi DATABASE_URL, DATABASE_SSL, AUTH_SECRET,
 # SEED_ADMIN_EMAIL, dan SEED_ADMIN_PASSWORD di .env
-npm run db:init
-npm run db:seed-admin
+npm run db:init          # seed katalog 9 tabel + admin awal
+# opsional bila hanya perlu akun admin:
+# npm run db:seed-admin
 ```
 
-- `db:init` membuat schema dan seed katalog.
-- `db:seed-admin` membuat akun dari `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`.
+- `db:init` melakukan seed katalog ke 9 tabel live dan memanggil seed admin. Tidak membuat schema/auto-DDL.
+- `db:seed-admin` hanya membuat akun dari `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`.
 - Tidak ada kredensial default. Bila email sudah ada, seed dilewati (`ON CONFLICT DO NOTHING`). Password tidak dicetak ke stdout.
 - Untuk Supabase, gunakan connection string Pooler dan set `DATABASE_SSL=true`, `DATABASE_POOL_MAX=2`.
 
@@ -312,24 +315,29 @@ npm run test:ood             # live, butuh OPENAI_API_KEY
 
 ## 7. Database (Opsional)
 
-Backend mendukung PostgreSQL dengan **graceful fallback** ke katalog kanonik.
+Backend mendukung PostgreSQL/Supabase dengan **graceful fallback** ke katalog kanonik.
 
-- `DATABASE_URL` kosong atau koneksi gagal → katalog memakai `src/data/catalog.js` (single source of truth).
-- Chat history disimpan ke tabel `chat_history` bila `DATABASE_URL` dikonfigurasi.
+- `DATABASE_URL` kosong atau koneksi gagal → katalog memakai `src/data/catalog.js` (sumber seed/fallback kanonik).
+- Katalog live dibaca dari 9 tabel: `categories`, `products`, `product_images`, `materials`, `product_materials`, `pricing_rules`, `chat_sessions`, `chat_messages`, `users`.
+- Riwayat chat disimpan ke `chat_sessions` + `chat_messages` bila `DATABASE_URL` dikonfigurasi.
 - Kegagalan penyimpanan chat tidak pernah memutus response chatbot.
 - Autentikasi admin **membutuhkan** database; tanpa database login mengembalikan `503`.
 
-### Inisialisasi schema & seed
+### Migration & seed
+
+Skema dikelola **migration-first** lewat `backend/db/migrations/`. `backend/db/schema.sql` hanya snapshot dokumentasi 9 tabel dan tidak dijalankan otomatis oleh aplikasi.
 
 ```bash
-# isi DATABASE_URL di .env terlebih dahulu
-npm run db:init
-npm run db:seed-admin
+# isi DATABASE_URL di .env, lalu terapkan migration Supabase
+npm run db:init          # seed katalog 9 tabel + admin awal (idempotent)
+# opsional: npm run db:seed-admin
 ```
 
-`db:init` membuat tabel (`products`, `fabrics`, `pricing_tiers`, `users`, `chat_history`), index, lalu melakukan upsert data katalog dari `src/data/catalog.js`. Aman dijalankan berulang. Schema manual tersedia di `db/schema.sql`.
+`db:init` tidak membuat schema/auto-DDL. Script ini memverifikasi 9 tabel hasil migration, melakukan upsert data katalog dari `src/data/catalog.js`, menyelaraskan sequence, lalu memanggil seed admin. Aman dijalankan berulang.
 
-### Chat history
+### Riwayat chat (`chat_sessions` + `chat_messages`)
+
+Satu turn disimpan sebagai pesan `user` dan `assistant` di `chat_messages`; `chat_sessions.external_id` menyimpan `session_id` dari client. `chat_messages.reply_to_message_id` menghubungkan balasan assistant ke pesan user.
 
 ```json
 {
@@ -349,9 +357,9 @@ npm run db:seed-admin
 npm test -- --runInBand
 ```
 
-Hasil saat ini: **9 suite / 73 test PASS**. Test berjalan dengan `NODE_ENV=test`.
+Hasil saat ini: **9 suite / 88 test PASS**. Test berjalan dengan `NODE_ENV=test`.
 
-Cakupan: guardrail, memory, AI tools, agent runner, endpoint chat, dokumentasi OpenAPI, parity route vs OpenAPI, fallback katalog, filter kategori, parity harga endpoint vs AI tool (24/50/100 pcs), readiness database, CORS, rate limit, persistensi chat history, autentikasi admin, MOQ ketat, ML recommender, dan adapter Netlify.
+Cakupan: guardrail, memory, AI tools, agent runner, endpoint chat, dokumentasi OpenAPI, parity route vs OpenAPI, fallback katalog, filter kategori, parity harga endpoint vs AI tool (24/50/100 pcs), readiness database, CORS, rate limit, persistensi `chat_sessions`/`chat_messages`, autentikasi admin, MOQ ketat, ML recommender, dan adapter Netlify.
 
 Persistensi database dilewati secara default saat test. Set `ENABLE_DB_IN_TESTS=true` hanya bila memang ingin menguji database nyata.
 
@@ -401,7 +409,7 @@ Root `netlify.toml` membungkus aplikasi Express yang sama melalui `netlify/funct
 | Sesi hilang setelah restart | Di development, `AUTH_SECRET` kosong memakai secret acak per proses. Isi `AUTH_SECRET`. |
 | Ingest gagal preflight | Pastikan `OPENAI_API_KEY`, `PINECONE_API_KEY`, dan `PINECONE_INDEX` terisi. |
 | CORS ditolak | Tambahkan origin frontend/admin ke `FRONTEND_URL` (pisahkan koma). |
-| Data katalog tidak berubah | Tanpa `DATABASE_URL`, data dibaca dari `src/data/catalog.js`. Dengan DB, jalankan `npm run db:init` setelah mengubah katalog kanonik. |
+| Data katalog tidak berubah | Tanpa `DATABASE_URL`, data dibaca dari `src/data/catalog.js`. Dengan DB, katalog live dibaca dari tabel Supabase; ubah data lewat migration/seed, bukan auto-DDL. |
 | Chat history tidak tersimpan | Isi `DATABASE_URL`. Cek log `[CHAT HISTORY]`. |
 | Streaming mengembalikan JSON fallback | `OPENAI_API_KEY` belum dikonfigurasi. Ini perilaku yang diharapkan (`200`). |
 
@@ -412,10 +420,11 @@ Root `netlify.toml` membungkus aplikasi Express yang sama melalui `netlify/funct
 ```text
 backend/
 ├── data/knowledge-base/          # Dokumen sumber RAG (Markdown)
-├── db/schema.sql                 # Schema PostgreSQL
+├── db/migrations/               # Migration Supabase (migration-first)
+├── db/schema.sql                 # Snapshot dokumentasi 9 tabel (bukan auto-DDL)
 ├── scripts/
 │   ├── ingestKnowledgeBase.js    # CLI ingest RAG
-│   ├── initDatabase.js           # Schema + seed PostgreSQL
+│   ├── initDatabase.js           # Seed katalog 9 tabel + admin (migration-first)
 │   ├── seedAdmin.js              # Seed akun admin awal
 │   └── testOod.js                # Uji guardrail OOD (live/mock)
 ├── src/
@@ -435,5 +444,5 @@ backend/
 │   │   └── rag/                  # Chunking, embedding, Pinecone
 │   ├── validators/               # Skema Joi
 │   └── data/catalog.js           # SUMBER DATA KATALOG KANONIK
-└── tests/                        # 9 suite Jest, 73 test
+└── tests/                        # 9 suite Jest, 88 test
 ```

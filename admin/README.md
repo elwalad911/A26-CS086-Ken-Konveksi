@@ -38,14 +38,14 @@ Autentikasi sepenuhnya ditangani backend:
 - `GET /api/v1/auth/me` — memeriksa sesi aktif saat halaman dimuat ulang.
 - `POST /api/v1/auth/logout` — menghapus cookie sesi.
 
-Token tidak disimpan di `localStorage`/`sessionStorage`. Pastikan backend dikonfigurasi dengan `DATABASE_URL`, `AUTH_SECRET`, dan akun admin awal dari `SEED_ADMIN_EMAIL` serta `SEED_ADMIN_PASSWORD` (`npm run db:seed-admin` atau `npm run db:init`).
+Token tidak disimpan di `localStorage`/`sessionStorage`. Pastikan migration Supabase di `backend/db/migrations/` sudah diterapkan, backend dikonfigurasi dengan `DATABASE_URL` dan `AUTH_SECRET`, lalu buat akun admin awal dari `SEED_ADMIN_EMAIL` serta `SEED_ADMIN_PASSWORD` dengan `npm run db:seed-admin` (atau `npm run db:init` yang juga seed katalog).
 
 ## Integrasi backend
 
 | Fitur admin | Endpoint | Perilaku |
 |---|---|---|
 | Status backend | `GET /health` | Indikator di sidebar & dashboard. |
-| Produk | `GET /products` | Katalog resmi, hanya baca (sumber: `backend/src/data/catalog.js`). |
+| Produk | `GET /products` | Katalog live dari tabel Supabase (fallback kanonik `backend/src/data/catalog.js` bila DB kosong/gagal). |
 | Bahan | `GET /fabrics` | Daftar bahan, kecocokan kategori, dan produk yang memakainya. |
 | Catat pesanan | `POST /orders/estimate` | Total, diskon tier, DP 50%, dan lama pengerjaan dari `pricingService`. |
 
@@ -54,7 +54,7 @@ Token tidak disimpan di `localStorage`/`sessionStorage`. Pastikan backend dikonf
 Backend belum punya endpoint untuk data berikut, jadi untuk sementara disimpan di browser admin:
 
 - **Pesanan**: status, riwayat, total final setelah deal, dan ekspor CSV.
-- **Draft produk**: usulan produk baru dalam format `catalog.js`. Tombol **ikon kode** menyalin objeknya. Tempel ke array `PRODUCTS` di `backend/src/data/catalog.js`, tambahkan `id`, lalu jalankan `npm test`.
+- **Draft produk**: usulan produk baru dalam format `catalog.js`. Tombol **ikon kode** menyalin objeknya untuk bahan seed/fallback; katalog live tetap dikelola di tabel `products` Supabase lewat migration/seed.
 - **Our Work**: foto hasil produksi.
 
 Semua akses data ada di `src/lib/store.js`. Bila backend menambah endpoint, cukup ubah file itu.

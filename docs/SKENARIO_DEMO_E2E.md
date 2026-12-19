@@ -13,7 +13,7 @@ Menunjukkan bahwa KEN KONVEKSI memiliki:
 3. Draf pesanan yang langsung siap dikirim ke WhatsApp Owner.
 4. AI Consultant yang menjawab sesuai knowledge base dan menolak topik di luar konveksi.
 5. Admin Panel untuk mencatat pesanan, memantau status, dan melihat analitik.
-6. Bukti kualitas: 73 test Jest PASS, OOD mock 10/10, audit produksi 0 vulnerabilities.
+6. Bukti kualitas: 88 test Jest PASS, OOD mock 10/10, audit produksi 0 vulnerabilities.
 
 ---
 
@@ -58,15 +58,17 @@ Yang diharapkan:
 - `/health` → `200`, `services.openai.configured` dan `services.database.mode` sesuai konfigurasi.
 - `/health/ready` → `200` bila `DATABASE_URL` diisi dan database dapat diakses; `200` mode `json-fallback` bila `DATABASE_URL` kosong.
 
-### 2.3 Siapkan akun admin
+### 2.3 Siapkan database & akun admin
 
+- Terapkan migration Supabase di `backend/db/migrations/` ke project. `backend/db/schema.sql` hanya snapshot dokumentasi 9 tabel, bukan auto-DDL.
 - Pastikan `DATABASE_URL`, `AUTH_SECRET`, `SEED_ADMIN_EMAIL`, dan `SEED_ADMIN_PASSWORD` sudah diisi.
-- Jalankan sekali:
+- Jalankan seed sekali:
 
 ```bash
 cd backend
-npm run db:init
-npm run db:seed-admin
+npm run db:init          # seed katalog 9 tabel + admin awal (idempotent)
+# opsional bila hanya perlu akun admin:
+# npm run db:seed-admin
 ```
 
 - **Jangan menampilkan email/password di layar saat demo.** Ketik langsung atau gunakan password manager.
@@ -236,7 +238,7 @@ npm run db:seed-admin
 
 **Yang dikatakan:**
 
-> "Ringkasnya: pelanggan mendapat katalog, estimasi transparan, AI, dan jalur WhatsApp; Owner mendapat Admin Panel dan analitik. Kualitas dijaga dengan 73 test otomatis, uji guardrail 10/10 dalam mode mock, dan audit dependensi produksi 0 vulnerabilities. Harga final tetap dikonfirmasi Owner."
+> "Ringkasnya: pelanggan mendapat katalog, estimasi transparan, AI, dan jalur WhatsApp; Owner mendapat Admin Panel dan analitik. Kualitas dijaga dengan 88 test otomatis, uji guardrail 10/10 dalam mode mock, dan audit dependensi produksi 0 vulnerabilities. Harga final tetap dikonfirmasi Owner."
 
 ---
 
@@ -268,7 +270,7 @@ Saat ini pesanan, draft produk, dan Our Work tersimpan di `localStorage` browser
 
 ### "Bagaimana bukti pengujian?"
 
-- `npm test -- --runInBand` di backend: **9 suite / 73 test PASS**.
+- `npm test -- --runInBand` di backend: **9 suite / 88 test PASS**.
 - `npm run test:ood -- --mock`: **10/10 ditolak**.
 - `npm run ingest:dry`: **4 dokumen / 23 chunk**.
 - `npm audit --omit=dev` di backend, frontend, dan admin: **0 vulnerabilities**.

@@ -2,7 +2,7 @@
 
 Website katalog portofolio dan pemesanan *custom* untuk memperluas jangkauan pelanggan baru bagi UMKM **KEN KONVEKSI**. Proyek ini dikembangkan oleh **Tim A26-CS086** dalam program **Asah 2026 (Dicoding × GoTo)**.
 
-> **Status ringkas:** website publik (React + Vite), backend API (Express 5), Admin Panel, dan AI Consultant sudah terintegrasi. Backend memiliki **9 suite / 73 test Jest PASS**, skrip uji OOD **10/10** dalam mode mock, knowledge base **4 dokumen / 23 chunk**, serta audit dependensi produksi **0 vulnerabilities** untuk backend, frontend, dan admin.
+> **Status ringkas:** website publik (React + Vite), backend API (Express 5), Admin Panel, dan AI Consultant sudah terintegrasi. Backend memiliki **9 suite / 88 test Jest PASS**, skrip uji OOD **10/10** dalam mode mock, knowledge base **4 dokumen / 23 chunk**, serta audit dependensi produksi **0 vulnerabilities** untuk backend, frontend, dan admin.
 
 ---
 
@@ -57,13 +57,13 @@ Pengunjung / Owner
 | Backend API | Express 5, Joi, Swagger UI, AI SDK, `pg` | `backend/` | Kontrak API `/api/v1`, pricing, auth, chat, health |
 | AI/RAG | OpenAI `gpt-4o-mini`, embedding `text-embedding-3-small`, Pinecone | `backend/src/services/ai`, `backend/src/services/rag` | Konsultasi dengan knowledge base dan guardrail |
 | AI/ML | Notebook, dataset CSV, FastAPI recommender | `ai-ml/` | EDA, eksperimen RAG, model rekomendasi produk |
-| Database | Supabase PostgreSQL / PostgreSQL lokal | `backend/db/schema.sql` | Katalog, pengguna admin, chat history |
+| Database | Supabase PostgreSQL / PostgreSQL lokal | `backend/db/migrations/` (migration-first); `backend/db/schema.sql` = snapshot | 9 tabel: `categories`, `products`, `product_images`, `materials`, `product_materials`, `pricing_rules`, `chat_sessions`, `chat_messages`, `users` |
 | Deployment | Netlify (frontend + function), Render/Docker (backend opsional) | `netlify.toml`, `render.yaml`, `backend/Dockerfile` | Hosting publik dan API |
 
 Catatan arsitektur:
 
 - Frontend **sudah memanggil API backend** untuk katalog, bahan, estimasi, dan chat. Jika API tidak dapat dihubungi, frontend memakai snapshot katalog offline dan hitungan lokal sementara yang ditandai di UI.
-- Backend dapat berjalan dengan **fallback katalog kanonik** jika `DATABASE_URL` kosong/gagal. Chat history hanya disimpan ke PostgreSQL saat database dikonfigurasi.
+- Backend dapat berjalan dengan **fallback katalog kanonik** jika `DATABASE_URL` kosong/gagal. Riwayat chat disimpan ke `chat_sessions` + `chat_messages` saat database dikonfigurasi.
 - Netlify Function `netlify/functions/api.js` membungkus aplikasi Express yang sama, sehingga `/api/*` dapat dilayani dari Netlify tanpa server terpisah.
 - Admin Panel memakai autentikasi backend: cookie HttpOnly `ken_dashboard_token` atau Bearer token. Tidak ada kredensial/hash admin di bundle client.
 
@@ -84,13 +84,14 @@ A26-CS086-Ken-Konveksi/
 │   └── src/lib/store.js       # Data admin sementara (localStorage)
 ├── backend/                   # Express 5 API
 │   ├── data/knowledge-base/   # 4 dokumen Markdown RAG + README
-│   ├── db/schema.sql          # Schema PostgreSQL
+│   ├── db/migrations/         # Migration Supabase (migration-first)
+│   ├── db/schema.sql          # Snapshot dokumentasi 9 tabel (bukan auto-DDL)
 │   ├── scripts/               # ingest, init DB, seed admin, test OOD
 │   ├── src/controllers/       # health, product, order, chat, auth
 │   ├── src/middlewares/       # authMiddleware (cookie/Bearer)
 │   ├── src/services/          # ai, database, konveksi, rag, ml, auth
 │   ├── src/docs/openapi.json  # Kontrak OpenAPI 3.0
-│   └── tests/                 # 9 suite Jest, 73 test
+│   └── tests/                 # 9 suite Jest, 88 test
 ├── ai-ml/                     # Notebook, dataset, FastAPI recommender
 │   ├── data/                  # CSV & dokumentasi dataset
 │   ├── notebooks/             # EDA & product recommender
@@ -284,15 +285,19 @@ Daftar lengkap ada di `backend/.env.example` dan `backend/README.md`.
 
 #### Database & admin awal (opsional tetapi disarankan untuk demo admin)
 
+Skema database dikelola **migration-first** lewat `backend/db/migrations/`. `backend/db/schema.sql` hanya snapshot dokumentasi 9 tabel dan **tidak** dijalankan otomatis oleh aplikasi.
+
 ```bash
 cd backend
 # isi DATABASE_URL, DATABASE_SSL, AUTH_SECRET, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD
-npm run db:init
-npm run db:seed-admin
+# terapkan migration Supabase di backend/db/migrations/ ke project
+npm run db:init          # seed katalog 9 tabel + admin awal (idempotent)
+# opsional bila hanya perlu akun admin:
+# npm run db:seed-admin
 ```
 
-- `db:init` membuat schema dan seed katalog.
-- `db:seed-admin` membuat akun admin awal dari `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`.
+- `db:init` melakukan seed katalog ke 9 tabel live dan memanggil seed admin. Tidak membuat schema/auto-DDL.
+- `db:seed-admin` hanya membuat akun admin awal dari `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`.
 - Tidak ada kredensial default. Password tidak dicetak ke stdout.
 - Untuk Supabase, gunakan connection string Pooler dan set `DATABASE_SSL=true`, `DATABASE_POOL_MAX=2`.
 
@@ -412,7 +417,7 @@ Total yang diharapkan: **Rp 6.375.000** (diskon 10% Rp 625.000, DP 50% Rp 3.187.
 ```bash
 cd backend
 npm test -- --runInBand
-# 9 suite PASS, 73 test PASS
+# 9 suite PASS, 88 test PASS
 
 npm run test:ood -- --mock
 # 10/10 ditolak (9 off_topic + 1 prompt_injection)
@@ -481,17 +486,17 @@ Langkah deploy:
    - `OWNER_WHATSAPP_NUMBER`, `KONVEKSI_WHATSAPP_NUMBER`
    - `FRONTEND_URL` (isi dengan origin website Netlify, mis. `https://nama-site.netlify.app`; backend tidak menambahkan origin Netlify secara otomatis)
    - `NODE_ENV=production`
-5. Inisialisasi database sekali dari lokal dengan `DATABASE_URL` produksi:
+5. Terapkan migration Supabase (`backend/db/migrations/`) ke project produksi, lalu seed dari lokal dengan `DATABASE_URL` produksi:
 
    ```bash
    cd backend
    # set DATABASE_URL, DATABASE_SSL=true, AUTH_SECRET,
    # SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD pada environment lokal
-   npm run db:init
-   npm run db:seed-admin
+   npm run db:init          # seed katalog 9 tabel + admin awal
+   # opsional: npm run db:seed-admin
    ```
 
-   Jangan menaruh password pada file yang di-commit.
+   `backend/db/schema.sql` hanya snapshot dokumentasi, bukan auto-DDL. Jangan menaruh password pada file yang di-commit.
 6. Deploy ulang. Cek:
    - `GET /api/v1/health`
    - `GET /api/v1/health/ready`
