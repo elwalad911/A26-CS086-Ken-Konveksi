@@ -50,6 +50,7 @@ export default function ProductDetailPage({ productSlug }) {
   }
 
   const materials = product.materials || []
+  console.log("🚀 ~ ProductDetailPage ~ product:", product.image_url)
   const categoryPath = '/?kategori=' + encodeURIComponent(product.cat) + '#katalog'
 
   return (
@@ -67,10 +68,10 @@ export default function ProductDetailPage({ productSlug }) {
 
           <div className="grid gap-8 lg:grid-cols-[1.15fr_1fr] lg:gap-14">
             <figure className="relative min-h-[420px] overflow-hidden border border-rule bg-surface lg:min-h-[620px]">
-              {product.img ? (
+              {product.image_url ? (
                 <>
                   <img
-                    src={'/images/' + product.img}
+                    src={product.image_url}
                     alt={product.name}
                     className="absolute inset-0 h-full w-full object-cover object-center"
                   />
