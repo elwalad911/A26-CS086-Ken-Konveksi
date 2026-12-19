@@ -12,7 +12,10 @@
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
     "ingest": "node scripts/ingestKnowledgeBase.js",
     "ingest:dry": "node scripts/ingestKnowledgeBase.js --dry-run",
+    "db:migrate": "node scripts/migrateDatabase.js",
+    "db:migrate:fresh": "node scripts/migrateDatabase.js --fresh",
     "db:init": "node scripts/initDatabase.js",
+    "db:fresh": "npm run db:migrate:fresh && npm run db:init",
     "db:seed-admin": "node scripts/seedAdmin.js",
     "test:ood": "node scripts/testOod.js"
   },
