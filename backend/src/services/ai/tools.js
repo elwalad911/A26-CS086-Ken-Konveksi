@@ -41,26 +41,38 @@ const sizeBreakdownSchema = Joi.object({
 const optionalString = (description) =>
   Joi.string().allow('').optional().description(description);
 
-function findMatchingProduct(products, query) {
-  const needle = String(query ?? '')
+function normalizeProductMatchText(value) {
+  return String(value ?? '')
     .trim()
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ');
+}
+
+function findMatchingProduct(products, query) {
+  const needle = normalizeProductMatchText(query);
   if (!needle) return null;
 
   const exact = products.find((p) => {
-    const candidates = [p.slug, p.name, ...(p.aliases || [])].map((v) =>
-      String(v ?? '').toLowerCase()
-    );
+    const candidates = [p.slug, p.name, ...(p.aliases || [])]
+      .map(normalizeProductMatchText)
+      .filter(Boolean);
     return candidates.includes(needle);
   });
   if (exact) return exact;
 
+  const byIdentity = products.find((p) => {
+    const haystacks = [p.slug, p.name, ...(p.aliases || [])]
+      .map(normalizeProductMatchText)
+      .filter(Boolean);
+    return haystacks.some((h) => h.includes(needle) || needle.includes(h));
+  });
+  if (byIdentity) return byIdentity;
+
   return (
     products.find((p) => {
-      const haystacks = [p.slug, p.name, p.category, ...(p.aliases || [])].map(
-        (v) => String(v ?? '').toLowerCase()
-      );
-      return haystacks.some((h) => h.includes(needle) || needle.includes(h));
+      const category = normalizeProductMatchText(p.category);
+      return Boolean(category) && (category.includes(needle) || needle.includes(category));
     }) || null
   );
 }
@@ -127,7 +139,7 @@ function createAiTools(storedOrderDraft, deps = {}) {
   return {
     searchKnowledgeBase: tool({
       description:
-        'Sumber utama RAG dari Pinecone. Wajib dipanggil terlebih dahulu untuk setiap pertanyaan informasi/konsultasi (MOQ/minimal order, pembelian stok vs custom, bahan kain, sablon/bordir, size chart, diskon, pembayaran, garansi, alur pemesanan, SOP, promo, dan FAQ).',
+        'Sumber RAG untuk informasi umum dan kebijakan (MOQ umum bila tidak menyebut produk spesifik, pembelian stok vs custom, panduan bahan kain, sablon/bordir, size chart, diskon, pembayaran, garansi, alur pemesanan, SOP, promo, dan FAQ). Untuk pertanyaan produk spesifik (MOQ produk, harga, bahan kompatibel, lead time), utamakan hasil `getProductDetail`.',
       inputSchema: joiToAiSchema(
         Joi.object({
           query: Joi.string()
@@ -173,7 +185,7 @@ function createAiTools(storedOrderDraft, deps = {}) {
 
     getProductDetail: tool({
       description:
-        'Ambil detail lengkap satu produk spesifik Ken Konveksi (nama, kategori, deskripsi, harga dasar, minimal order/MOQ, bahan kain kompatibel & harganya, metode cetak default, opsi lengan panjang/resleting, estimasi waktu produksi, dan keunggulan). Wajib dipanggil saat pelanggan menanyakan produk spesifik.',
+        'Ambil detail lengkap satu produk spesifik Ken Konveksi langsung dari katalog database (nama, kategori, deskripsi, harga dasar, minimal order/MOQ aktual produk, bahan kain kompatibel & harganya, metode cetak default, opsi lengan panjang/resleting, estimasi waktu produksi, dan keunggulan). Wajib dipanggil dan diprioritaskan di atas FAQ umum saat pelanggan menanyakan produk spesifik apa pun.',
       inputSchema: joiToAiSchema(
         Joi.object({
           productQuery: Joi.string()
@@ -181,7 +193,7 @@ function createAiTools(storedOrderDraft, deps = {}) {
             .min(1)
             .required()
             .description(
-              "Slug, alias, atau nama produk (contoh: 'kaos-oblong', 'polo-shirt', 'kemeja-pdh', 'kemeja-pdl', 'hoodie', 'jaket-varsity', 'jersey-printing', 'almamater-wearpack', 'totebag', atau nama seperti 'Kemeja PDL')."
+              "Slug, alias, atau nama produk apa pun di katalog aktif (termasuk produk baru/kustom, contoh: 'kaos-oblong', 'polo-shirt', 'kemeja-pdl', 'produk-test', atau nama seperti 'Produk test' / 'Kemeja PDL')."
             )
         })
       ),
