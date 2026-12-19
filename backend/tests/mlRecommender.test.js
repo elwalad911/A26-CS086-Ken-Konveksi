@@ -109,8 +109,8 @@ describe('ML Recommender Client & AI Agent Integration', () => {
       rank: 1,
       productCode: 'PR030',
       productName: 'Jaket Hoodie',
-      canonicalProductSlug: 'hoodie',
-      canonicalFabricCode: 'cotton-fleece',
+      canonicalProductSlug: 'jaket-fleece-hoodie',
+      canonicalFabricCode: 'fleece',
       withinBudget: true
     });
   });
@@ -171,7 +171,12 @@ describe('ML Recommender Client & AI Agent Integration', () => {
     expect(fetchCalled).toBe(false);
     expect(result.source).toBe('catalog_fallback');
     expect(result.usedMlModel).toBe(false);
-    expect(result.recommendations[0].category).toBe('kaos');
+    expect(result.fallbackReason).toMatch(/Kategori "Kaos"/);
+    expect(result.recommendations.length).toBeGreaterThan(0);
+    expect(result.recommendations[0].productCode).toMatch(/^PR\d{3}$/);
+    expect(['Celana', 'Jaket', 'Kemeja']).toContain(
+      result.recommendations[0].category
+    );
   });
 
   it('checks ML service health gracefully', async () => {
@@ -221,7 +226,7 @@ describe('ML Recommender Client & AI Agent Integration', () => {
               category: 'Kemeja',
               material: 'Drill',
               estimatedUnitPrice: 114000,
-              canonicalProductSlug: 'kemeja-pdh',
+              canonicalProductSlug: 'kemeja-american-drill-pdh',
               canonicalFabricCode: 'american-drill',
               withinBudget: true
             }
@@ -296,7 +301,7 @@ describe('ML Recommender Client & AI Agent Integration', () => {
             reason: 'Permintaan rekomendasi produk.'
           },
           reply: 'Berikut rekomendasi produk sesuai budget Anda.',
-          suggestedFabrics: ['cotton-fleece'],
+          suggestedFabrics: ['fleece'],
           sources: ['ml_recommender'],
           quote: null,
           order: null,

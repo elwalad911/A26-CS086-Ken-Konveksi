@@ -3,6 +3,10 @@ const {
   KONVEKSI_PRODUCTS,
   formatRupiah
 } = require('../konveksi/catalog');
+const {
+  getProductByCode,
+  getProductById
+} = require('../../data/catalog');
 
 const ML_SUPPORTED_CATEGORIES = ['Celana', 'Jaket', 'Kemeja', 'Bordir'];
 const ML_SERVICE_TYPES = ['Produksi', 'Stok', 'Ongkos proses', 'Bordir'];
@@ -38,11 +42,6 @@ const ML_CATEGORY_ALIASES = new Map([
   ['hoodie', 'Jaket'],
   ['kemeja', 'Kemeja'],
   ['bordir', 'Bordir'],
-  ['kaos', 'Kaos'],
-  ['polo', 'Polo'],
-  ['seragam', 'Seragam'],
-  ['jersey', 'Seragam'],
-  ['totebag', 'Totebag'],
   ['semua', 'Semua'],
   ['all', 'Semua']
 ]);
@@ -60,20 +59,18 @@ const ML_PROVIDER_ALIASES = new Map([
   ['pelanggan', 'Pelanggan']
 ]);
 
-const ML_TO_CANONICAL_MAP = {
-  PR009: { productSlug: 'jaket-varsity', fabricCode: 'taslan-balon' },
-  PR019: { productSlug: 'jaket-varsity', fabricCode: null },
-  PR024: { productSlug: 'hoodie', fabricCode: 'cotton-fleece' },
-  PR025: { productSlug: 'hoodie', fabricCode: 'cotton-fleece' },
-  PR026: { productSlug: 'hoodie', fabricCode: 'cotton-fleece' },
-  PR030: { productSlug: 'hoodie', fabricCode: 'cotton-fleece' },
-  PR017: { productSlug: 'kemeja-pdh', fabricCode: null },
-  PR023: { productSlug: 'kemeja-pdh', fabricCode: 'american-drill' },
+const ML_SPECIAL_CANONICAL_MAP = {
   'SVC-BORDIR': {
     productSlug: null,
     fabricCode: null,
     printMethodId: 'bordir-standar'
   }
+};
+
+const ML_SERVICE_TYPE_LABELS = {
+  produksi: 'Produksi',
+  stok: 'Stok',
+  ongkos_proses: 'Ongkos proses'
 };
 
 function getMlServiceUrl() {
@@ -178,13 +175,27 @@ function buildMlRequestPayload(input = {}) {
 }
 
 function mapMlProductToCanonical(idProduk) {
-  return (
-    ML_TO_CANONICAL_MAP[idProduk] || {
-      productSlug: null,
-      fabricCode: null,
+  const raw = String(idProduk ?? '').trim();
+  const upper = raw.toUpperCase();
+
+  if (ML_SPECIAL_CANONICAL_MAP[upper]) {
+    return ML_SPECIAL_CANONICAL_MAP[upper];
+  }
+
+  const product = getProductByCode(upper) || getProductById(raw);
+  if (product) {
+    return {
+      productSlug: product.slug,
+      fabricCode: product.material_code,
       printMethodId: null
-    }
-  );
+    };
+  }
+
+  return {
+    productSlug: null,
+    fabricCode: null,
+    printMethodId: null
+  };
 }
 
 function enrichMlRecommendation(rec) {
@@ -265,15 +276,17 @@ function recommendFromCanonicalCatalog(input = {}, fallbackReason = null) {
       );
 
       candidates.push({
-        productCode: product.slug,
-        productName: `${product.name} (${fabric.name})`,
-        category: product.category,
+        productCode: product.product_code,
+        productName: product.name,
+        category: product.category_name ?? product.category,
         material: fabric.name,
         estimatedUnitPrice: unitPrice,
         estimatedUnitPriceFormatted: formatRupiah(unitPrice),
         minPrice: unitPrice,
         maxPrice: unitPrice,
-        supportedServiceTypes: ['Produksi'],
+        supportedServiceTypes: (product.service_types ?? ['produksi']).map(
+          (service) => ML_SERVICE_TYPE_LABELS[service] ?? service
+        ),
         rawProbability: score,
         matchScore: score,
         withinBudget,

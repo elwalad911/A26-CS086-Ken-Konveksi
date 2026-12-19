@@ -2,8 +2,10 @@ const {
   FABRICS,
   DISCOUNT_TIERS,
   PRODUCTS,
+  getProductByCode,
   getProductBySlug: findProductBySlug,
   getFabricByCode: findFabricByCode,
+  getPricingOptionsForProduct,
   filterProductsByCategory,
   normalizeKey,
   toApiProduct,
@@ -20,9 +22,13 @@ const postgres = require('./postgres');
 const PRODUCT_SELECT = `
   SELECT
     p.id,
+    p.product_code,
     p.slug,
     p.name,
     c.slug AS category,
+    c.name AS category_name,
+    p.model,
+    p.drive_file_id,
     p.description,
     p.min_order,
     p.is_featured,
@@ -39,6 +45,7 @@ const PRODUCT_SELECT = `
       FROM public.product_images pi
       WHERE pi.product_id = p.id
         AND pi.permission_approved = true
+        AND pi.image_url NOT ILIKE '%placehold.co%'
       ORDER BY pi.sort_order ASC, pi.id ASC
       LIMIT 1
     ), '') AS image_url,
@@ -54,6 +61,7 @@ const PRODUCT_SELECT = `
   FROM public.products p
   JOIN public.categories c ON c.id = p.category_id
   WHERE p.is_active = true
+    AND c.is_active = true
 `;
 
 const PRODUCT_RELATIONS_SELECT = `
@@ -97,6 +105,7 @@ const PRODUCT_IMAGES_SELECT = `
   FROM public.product_images
   WHERE product_id = ANY($1::bigint[])
     AND permission_approved = true
+    AND image_url NOT ILIKE '%placehold.co%'
   ORDER BY product_id ASC, sort_order ASC, id ASC
 `;
 
@@ -171,16 +180,40 @@ function mapProductRow(row, relations = [], images = []) {
     }
   }
 
-  const primaryImage = row.image_url ?? images[0]?.image_url ?? '';
+  const primaryImage =
+    row.image_url && !String(row.image_url).includes('placehold.co')
+      ? row.image_url
+      : images[0]?.image_url ?? '';
   const gallery = images
-    .filter((img) => Number(img.sort_order) > 0 && img.image_url && img.image_url !== primaryImage)
+    .filter(
+      (img) =>
+        Number(img.sort_order) > 0 &&
+        img.image_url &&
+        img.image_url !== primaryImage &&
+        !String(img.image_url).includes('placehold.co')
+    )
     .map((img) => img.image_url);
+
+  const canonical =
+    (row.product_code ? getProductByCode(row.product_code) : null) ||
+    findProductBySlug(row.slug) ||
+    findProductBySlug(row.product_code);
+  const pricingOptions = canonical
+    ? getPricingOptionsForProduct(canonical.slug)
+    : [];
 
   return {
     id: Number(row.id),
+    product_code: row.product_code ?? canonical?.product_code ?? null,
     slug: row.slug,
     name: row.name,
     category: row.category,
+    category_name: row.category_name ?? canonical?.category_name ?? row.category,
+    model: row.model ?? canonical?.model ?? null,
+    material: canonical?.material ?? null,
+    material_code: canonical?.material_code ?? compatibleFabrics[0] ?? null,
+    drive_file_id: row.drive_file_id ?? canonical?.drive_file_id ?? null,
+    drive_url: canonical?.drive_url ?? null,
     description: row.description ?? '',
     base_price: toNumber(row.base_price, 0),
     min_order: toNumber(row.min_order, 12),
@@ -198,7 +231,10 @@ function mapProductRow(row, relations = [], images = []) {
     estimated_days_min: toNumber(row.estimated_days_min, 7),
     estimated_days_max: toNumber(row.estimated_days_max, 14),
     highlights: asArray(row.highlights),
-    aliases: asArray(row.aliases)
+    aliases: asArray(row.aliases),
+    pricing_options: pricingOptions,
+    pricing_status: pricingOptions[0]?.status_rule ?? null,
+    service_types: canonical?.service_types ?? []
   };
 }
 
@@ -292,15 +328,16 @@ async function getProductBySlug(slug) {
   try {
     const canonical = findProductBySlug(slug);
     const targetSlug = normalizeKey(canonical?.slug ?? slug);
+    const targetCode = normalizeKey(canonical?.product_code ?? slug);
 
     if (!targetSlug) return null;
 
     const { rows } = await postgres.query(
       `${PRODUCT_SELECT}
-         AND (p.slug = $1 OR $1 = ANY(p.aliases))
+         AND (p.slug = $1 OR lower(p.product_code) = $2 OR $1 = ANY(p.aliases))
        ORDER BY p.id ASC
        LIMIT 1`,
-      [targetSlug]
+      [targetSlug, targetCode]
     );
 
     if (rows.length > 0) {
@@ -450,7 +487,10 @@ async function findExistingProductRow(client, idOrSlug) {
 
 async function fetchProductByIdWithClient(client, productId) {
   const { rows } = await client.query(
-    `${PRODUCT_SELECT.replace('WHERE p.is_active = true', 'WHERE p.id = $1')} LIMIT 1`,
+    `${PRODUCT_SELECT.replace(
+      /WHERE p\.is_active = true\s+AND c\.is_active = true/,
+      'WHERE p.id = $1'
+    )} LIMIT 1`,
     [productId]
   );
   if (rows.length === 0) return null;
@@ -563,9 +603,10 @@ async function createProduct(payload) {
            category_id, name, slug, description, is_active,
            min_order, is_featured, supports_long_sleeve, long_sleeve_surcharge,
            supports_zipper, estimated_days_min, estimated_days_max,
-           default_print_method, highlights, aliases
+           default_print_method, highlights, aliases,
+           product_code, model, drive_file_id
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::jsonb, $15::text[])
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::jsonb, $15::text[], $16, $17, $18)
          RETURNING id`,
         [
           categoryId,
@@ -582,7 +623,10 @@ async function createProduct(payload) {
           payload.estimated_days_max ?? 14,
           payload.default_print_method ?? 'polos',
           JSON.stringify(payload.highlights ?? []),
-          payload.aliases ?? []
+          payload.aliases ?? [],
+          payload.product_code ?? null,
+          payload.model ?? null,
+          payload.drive_file_id ?? null
         ]
       );
       inserted = rows[0];
@@ -681,6 +725,13 @@ async function updateProduct(idOrSlug, payload) {
     }
     if (payload.aliases !== undefined) {
       pushField('aliases', payload.aliases, '::text[]');
+    }
+    if (payload.product_code !== undefined) {
+      pushField('product_code', payload.product_code ?? null);
+    }
+    if (payload.model !== undefined) pushField('model', payload.model ?? null);
+    if (payload.drive_file_id !== undefined) {
+      pushField('drive_file_id', payload.drive_file_id ?? null);
     }
 
     if (setClauses.length > 0) {

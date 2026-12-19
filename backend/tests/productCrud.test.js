@@ -8,8 +8,8 @@ const { startTestServer, closeServer } = require('./helpers/server');
 function createMockClient({
   categoryId = 1,
   materials = [
-    { id: 10, code: 'combed-30s', name: 'Cotton Combed 30s' },
-    { id: 11, code: 'combed-24s', name: 'Cotton Combed 24s' }
+    { id: 10, code: 'cotton-poplin', name: 'Cotton Poplin' },
+    { id: 11, code: 'twill', name: 'Twill' }
   ],
   existingProduct = null,
   duplicateSlug = false
@@ -17,9 +17,9 @@ function createMockClient({
   const queries = [];
   const productRow = {
     id: 99,
-    slug: 'kaos-test-crud',
-    name: 'Kaos Test CRUD',
-    category: 'kaos',
+    slug: 'kemeja-test-crud',
+    name: 'Kemeja Test CRUD',
+    category: 'kemeja',
     description: 'Produk hasil tes CRUD',
     min_order: 12,
     is_featured: false,
@@ -28,11 +28,11 @@ function createMockClient({
     supports_zipper: false,
     estimated_days_min: 7,
     estimated_days_max: 14,
-    default_print_method: 'sablon-dtf',
+    default_print_method: 'polos',
     highlights: ['Jahitan rapi'],
     aliases: [],
-    image_url: 'https://example.com/kaos.jpg',
-    base_price: 55000
+    image_url: 'https://example.com/kemeja.jpg',
+    base_price: 100000
   };
 
   return {
@@ -71,9 +71,9 @@ function createMockClient({
               product_id: 99,
               is_default: true,
               material_id: 10,
-              code: 'combed-30s',
+              code: 'cotton-poplin',
               name: 'Cotton Combed 30s',
-              unit_price: 55000
+              unit_price: 100000
             }
           ]
         };
@@ -96,13 +96,13 @@ describe('Admin Product CRUD API (/api/v1/products)', () => {
   let token;
 
   const validPayload = {
-    name: 'Kaos Test CRUD',
-    slug: 'kaos-test-crud',
-    category: 'kaos',
+    name: 'Kemeja Test CRUD',
+    slug: 'kemeja-test-crud',
+    category: 'kemeja',
     description: 'Produk hasil tes CRUD',
-    compatible_fabrics: ['combed-30s'],
-    fabric_prices: { 'combed-30s': 55000 },
-    default_print_method: 'sablon-dtf',
+    compatible_fabrics: ['cotton-poplin'],
+    fabric_prices: { 'cotton-poplin': 100000 },
+    default_print_method: 'polos',
     min_order: 12,
     estimated_days_min: 7,
     estimated_days_max: 14,
@@ -111,7 +111,7 @@ describe('Admin Product CRUD API (/api/v1/products)', () => {
     long_sleeve_surcharge: 10000,
     supports_zipper: false,
     is_featured: false,
-    image_url: 'https://example.com/kaos.jpg'
+    image_url: 'https://example.com/kemeja.jpg'
   };
 
   beforeAll(async () => {
@@ -200,7 +200,7 @@ describe('Admin Product CRUD API (/api/v1/products)', () => {
     expect(res.status).toBe(201);
     const json = await res.json();
     expect(json.status).toBe('success');
-    expect(json.data.slug).toBe('kaos-test-crud');
+    expect(json.data.slug).toBe('kemeja-test-crud');
     expect(mockClient.queries.some((q) => q.sql === 'COMMIT')).toBe(true);
     expect(mockClient.release).toHaveBeenCalledTimes(1);
   });
@@ -229,8 +229,8 @@ describe('Admin Product CRUD API (/api/v1/products)', () => {
     const mockClient = createMockClient({
       existingProduct: {
         id: 99,
-        slug: 'kaos-test-crud',
-        name: 'Kaos Lama',
+        slug: 'kemeja-test-crud',
+        name: 'Kemeja Lama',
         estimated_days_min: 7,
         estimated_days_max: 14
       }
@@ -246,9 +246,9 @@ describe('Admin Product CRUD API (/api/v1/products)', () => {
         Authorization: `Bearer ${token}`
       },
       body: JSON.stringify({
-        name: 'Kaos Test CRUD',
-        compatible_fabrics: ['combed-30s'],
-        fabric_prices: { 'combed-30s': 60000 }
+        name: 'Kemeja Test CRUD',
+        compatible_fabrics: ['cotton-poplin'],
+        fabric_prices: { 'cotton-poplin': 110000 }
       })
     });
 
@@ -283,7 +283,7 @@ describe('Admin Product CRUD API (/api/v1/products)', () => {
 
   it('berhasil menghapus produk yang ada (200)', async () => {
     const mockClient = createMockClient({
-      existingProduct: { id: 99, slug: 'kaos-test-crud', name: 'Kaos Test CRUD' }
+      existingProduct: { id: 99, slug: 'kemeja-test-crud', name: 'Kemeja Test CRUD' }
     });
     jest.spyOn(postgres, 'getPool').mockReturnValue({
       connect: jest.fn().mockResolvedValue(mockClient)

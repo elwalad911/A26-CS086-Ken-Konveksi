@@ -20,6 +20,23 @@ const estimateSchema = Joi.object({
     'any.required': 'Jumlah pesanan wajib diisi'
   }),
   color: Joi.string().trim().max(100).allow('', null),
+  color_count: Joi.number().integer().min(1).max(100),
+  color_breakdown: Joi.object()
+    .pattern(
+      Joi.string().trim().min(1).max(60),
+      Joi.number().integer().min(0).max(50000)
+    )
+    .allow(null),
+  service_type: Joi.string()
+    .trim()
+    .lowercase()
+    .valid('produksi', 'stok', 'ongkos_proses'),
+  material_provider: Joi.string()
+    .trim()
+    .lowercase()
+    .valid('konveksi', 'pelanggan', 'tidak_tercatat'),
+  use_embroidery: Joi.boolean(),
+  embroidery_design_count: Joi.number().integer().min(0).max(100),
   size_breakdown: Joi.object({
     S: Joi.number().integer().min(0).max(50000),
     M: Joi.number().integer().min(0).max(50000),
@@ -108,6 +125,11 @@ const loginSchema = Joi.object({
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const baseProductFields = {
+  product_code: Joi.string().trim().uppercase().pattern(/^PR\d{3}$/).max(20).messages({
+    'string.pattern.base': 'Kode produk harus berformat PR001–PR999'
+  }),
+  model: Joi.string().trim().max(120).allow('', null),
+  drive_file_id: Joi.string().trim().max(200).allow('', null),
   name: Joi.string().trim().min(2).max(150).messages({
     'string.empty': 'Nama produk wajib diisi',
     'string.min': 'Nama produk minimal 2 karakter',

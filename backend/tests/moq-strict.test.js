@@ -2,6 +2,10 @@ const http = require('node:http');
 
 const app = require('../src/app');
 
+// Test offline: jangan pernah menghubungi database live dari environment.
+const ORIGINAL_DATABASE_URL = process.env.DATABASE_URL;
+delete process.env.DATABASE_URL;
+
 // Helper: jalankan app di port acak (pola sama seperti api.test.js).
 function startTestServer(expressApp = app) {
   return new Promise((resolve) => {
@@ -36,13 +40,14 @@ function captureEnv(keys) {
   };
 }
 
-// Payload valid untuk kaos-oblong (MOQ = 12 pcs).
-function estimatePayload(quantity) {
+// Payload valid untuk produk DS PR017 (MOQ = 12 pcs).
+function estimatePayload(quantity, extra = {}) {
   return {
     customer_name: 'QA MOQ',
-    product_slug: 'kaos-oblong',
-    fabric_code: 'combed-30s',
-    quantity
+    product_slug: 'kemeja-cotton-poplin-lengan-pendek',
+    fabric_code: 'cotton-poplin',
+    quantity,
+    ...extra
   };
 }
 
@@ -67,10 +72,13 @@ describe('STRICT_MOQ flag pada POST /api/v1/orders/estimate', () => {
 
   afterAll(async () => {
     await closeServer(server);
+    if (ORIGINAL_DATABASE_URL === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = ORIGINAL_DATABASE_URL;
   });
 
   beforeEach(() => {
     restoreEnv = captureEnv(['STRICT_MOQ']);
+    delete process.env.DATABASE_URL;
   });
 
   afterEach(() => {
@@ -113,6 +121,48 @@ describe('STRICT_MOQ flag pada POST /api/v1/orders/estimate', () => {
     process.env.STRICT_MOQ = 'true';
     const on = await postEstimate(baseUrl, estimatePayload(12));
     expect(on.status).toBe(200);
+  });
+
+  it('STRICT_MOQ=true menolak MOQ per warna (20 pcs / 2 warna = 10 pcs/warna)', async () => {
+    process.env.STRICT_MOQ = 'true';
+    const { status, json } = await postEstimate(
+      baseUrl,
+      estimatePayload(20, { color_count: 2 })
+    );
+    expect(status).toBe(400);
+    expect(json.status).toBe('error');
+    expect(
+      json.errors.some((e) =>
+        e.includes('Minimal order (MOQ) untuk produk ini adalah 12 pcs')
+      )
+    ).toBe(true);
+
+    process.env.STRICT_MOQ = 'false';
+    const warningOnly = await postEstimate(
+      baseUrl,
+      estimatePayload(20, { color_count: 2 })
+    );
+    expect(warningOnly.status).toBe(200);
+    expect(
+      (warningOnly.json.data.quote.warnings || []).some((w) =>
+        w.includes('12 pcs per warna')
+      )
+    ).toBe(true);
+  });
+
+  it('produk layanan stok (PR003) boleh 6 pcs pada STRICT_MOQ=true', async () => {
+    process.env.STRICT_MOQ = 'true';
+    const { status, json } = await postEstimate(
+      baseUrl,
+      estimatePayload(6, {
+        product_slug: 'celana-twill-boardshort-bersabuk',
+        fabric_code: 'twill'
+      })
+    );
+    expect(status).toBe(200);
+    expect(json.status).toBe('success');
+    expect(json.data.quote.serviceType).toBe('stok');
+    expect(json.data.quote.meetsMoq).toBe(true);
   });
 
   it('qty tidak valid (0, negatif, string) ditolak 400 pada kedua mode', async () => {

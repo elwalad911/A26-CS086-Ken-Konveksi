@@ -111,8 +111,8 @@ describe('Konsistensi contoh OpenAPI dengan katalog kanonik', () => {
     expect(response.data.unit_price_estimate).toBe(quote.averageUnitPrice);
     expect(response.data.unit_base_price).toBe(quote.unitBasePrice);
     expect(response.data.estimated_total).toBe(quote.totalPrice);
-    expect(response.data.estimated_min).toBe(quote.totalPrice);
-    expect(response.data.estimated_max).toBe(quote.totalPrice);
+    expect(response.data.estimated_min).toBe(quote.totalPriceMin);
+    expect(response.data.estimated_max).toBe(quote.totalPriceMax);
     expect(response.data.estimated_work_days).toBe(
       `${quote.estimatedDaysMin}-${quote.estimatedDaysMax} hari kerja`
     );

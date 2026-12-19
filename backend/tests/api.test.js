@@ -193,8 +193,8 @@ describe('Katalog dengan fallback JSON', () => {
         body: JSON.stringify({
           customer_name: 'Budi Santoso',
           organization_name: 'Komunitas Sepeda Bali',
-          product_slug: 'kemeja-pdl-instansi-drill',
-          fabric_code: 'american-drill',
+          product_slug: 'kemeja-cotton-poplin-lengan-pendek',
+          fabric_code: 'cotton-poplin',
           quantity: 24,
           notes: 'Bordir logo di dada kiri.'
         })
@@ -203,15 +203,18 @@ describe('Katalog dengan fallback JSON', () => {
       expect(res.status).toBe(200);
       const json = await res.json();
       expect(json.status).toBe('success');
-      expect(json.data.unit_price_estimate).toBe(133750);
-      expect(json.data.estimated_total).toBe(3210000);
-      expect(json.data.estimated_min).toBe(3210000);
-      expect(json.data.estimated_max).toBe(3210000);
-      expect(json.data.estimated_work_days).toBe('14-18 hari kerja');
-      expect(json.data.quote.discountPercent).toBe(5);
-      expect(json.data.quote.discountAmount).toBe(150000);
-      expect(json.data.quote.totalPrice).toBe(3210000);
-      expect(json.data.quote.dpAmount).toBe(1605000);
+      expect(json.data.unit_price_estimate).toBe(110000);
+      expect(json.data.unit_base_price_min).toBe(100000);
+      expect(json.data.unit_base_price_max).toBe(110000);
+      expect(json.data.estimated_total).toBe(2640000);
+      expect(json.data.estimated_min).toBe(2400000);
+      expect(json.data.estimated_max).toBe(2640000);
+      expect(json.data.estimated_work_days).toBe('14-21 hari kerja');
+      expect(json.data.pricing_status).toBe('terkunci');
+      expect(json.data.quote.discountPercent).toBe(0);
+      expect(json.data.quote.discountAmount).toBe(0);
+      expect(json.data.quote.totalPrice).toBe(2640000);
+      expect(json.data.quote.dpAmount).toBe(1320000);
       expect(json.data.whatsapp_url.startsWith('https://wa.me/')).toBe(true);
     } finally {
       await closeServer(server);
@@ -585,41 +588,45 @@ describe('Persistensi chat (chat_sessions + chat_messages)', () => {
 describe('catalogRepository — 6 tabel katalog live', () => {
   const PRODUCT_ROWS = [
     {
-      id: '4',
-      slug: 'kemeja-pdl',
-      name: 'Kemeja PDL / Lapangan',
+      id: '17',
+      product_code: 'PR017',
+      slug: 'kemeja-cotton-poplin-lengan-pendek',
+      name: 'Lengan Pendek – Cotton Poplin',
       category: 'kemeja',
-      description: 'Kemeja lapangan',
+      category_name: 'Kemeja',
+      model: 'Lengan Pendek',
+      drive_file_id: 'drive-pr017',
+      description: 'Kemeja lengan pendek bahan cotton poplin.',
       min_order: '12',
-      is_featured: true,
-      supports_long_sleeve: true,
-      long_sleeve_surcharge: '12000',
+      is_featured: false,
+      supports_long_sleeve: false,
+      long_sleeve_surcharge: '0',
       supports_zipper: false,
       estimated_days_min: '14',
-      estimated_days_max: '18',
-      default_print_method: 'bordir-standar',
-      highlights: ['Saku dada', 'Ventilasi'],
-      aliases: ['kemeja-pdl-instansi-drill'],
-      image_url: 'https://img.test/kemeja-pdl.jpg',
-      base_price: '123000.00'
+      estimated_days_max: '21',
+      default_print_method: 'polos',
+      highlights: ['Kerah rapi'],
+      aliases: ['pr017'],
+      image_url: '',
+      base_price: '100000.00'
     }
   ];
 
   const RELATION_ROWS = [
     {
-      product_id: '4',
+      product_id: '17',
       is_default: true,
       material_id: '2',
-      code: 'american-drill',
-      name: 'American Drill',
-      unit_price: '123000.00'
+      code: 'cotton-poplin',
+      name: 'Cotton Poplin',
+      unit_price: '100000.00'
     },
     {
-      product_id: '4',
+      product_id: '17',
       is_default: false,
-      material_id: '1',
-      code: 'ripstop',
-      name: 'Ripstop',
+      material_id: '3',
+      code: 'twill',
+      name: 'Twill',
       unit_price: '135000.00'
     }
   ];
@@ -627,23 +634,23 @@ describe('catalogRepository — 6 tabel katalog live', () => {
   const MATERIAL_ROWS = [
     {
       id: '2',
-      code: 'american-drill',
-      name: 'American Drill',
-      category_suitability: ['kemeja', 'jaket'],
+      code: 'cotton-poplin',
+      name: 'Cotton Poplin',
+      category_suitability: ['kemeja'],
+      thickness: 'Sedang',
+      characteristics: 'Adem',
+      gsm: '200 gsm',
+      best_for: 'Kemeja'
+    },
+    {
+      id: '3',
+      code: 'twill',
+      name: 'Twill',
+      category_suitability: ['celana', 'jaket'],
       thickness: 'Tebal',
       characteristics: 'Kuat',
       gsm: '250 gsm',
-      best_for: 'Kemeja lapangan'
-    },
-    {
-      id: '1',
-      code: 'ripstop',
-      name: 'Ripstop',
-      category_suitability: ['kemeja'],
-      thickness: 'Sedang',
-      characteristics: 'Tahan robek',
-      gsm: '200 gsm',
-      best_for: 'Outdoor'
+      best_for: 'Celana'
     }
   ];
 
@@ -694,41 +701,50 @@ describe('catalogRepository — 6 tabel katalog live', () => {
     jest.restoreAllMocks();
   });
 
-  it('memetakan produk, relasi bahan default-first, dan cast bigint/numeric ke Number', async () => {
+  it('memetakan produk DS, relasi bahan default-first, dan cast bigint/numeric ke Number', async () => {
     const products = await catalogRepository.getProducts('KEMEJA');
 
     expect(products).toHaveLength(1);
     const [product] = products;
-    expect(product.id).toBe(4);
+    expect(product.id).toBe(17);
     expect(typeof product.id).toBe('number');
-    expect(product.base_price).toBe(123000);
+    expect(product.product_code).toBe('PR017');
+    expect(product.model).toBe('Lengan Pendek');
+    expect(product.drive_file_id).toBe('drive-pr017');
+    expect(product.base_price).toBe(100000);
     expect(product.min_order).toBe(12);
     expect(product.moq).toBe(12);
-    expect(product.long_sleeve_surcharge).toBe(12000);
+    expect(product.long_sleeve_surcharge).toBe(0);
     expect(product.estimated_days_min).toBe(14);
-    expect(product.estimated_days_max).toBe(18);
+    expect(product.estimated_days_max).toBe(21);
     expect(product.category).toBe('kemeja');
-    expect(product.image_url).toBe('https://img.test/kemeja-pdl.jpg');
-    expect(product.compatible_fabrics).toEqual([
-      'american-drill',
-      'ripstop'
-    ]);
-    expect(product.recommended_fabrics).toEqual(['American Drill', 'Ripstop']);
+    expect(product.category_name).toBe('Kemeja');
+    expect(product.image_url).toBe('');
+    expect(product.compatible_fabrics).toEqual(['cotton-poplin', 'twill']);
+    expect(product.recommended_fabrics).toEqual(['Cotton Poplin', 'Twill']);
     expect(product.fabric_prices).toEqual({
-      'american-drill': 123000,
-      ripstop: 135000
+      'cotton-poplin': 100000,
+      twill: 135000
     });
-    expect(product.is_featured).toBe(true);
-    expect(product.highlights).toEqual(['Saku dada', 'Ventilasi']);
+    expect(product.is_featured).toBe(false);
+    expect(product.highlights).toEqual(['Kerah rapi']);
+    expect(product.pricing_status).toBe('terkunci');
+    expect(product.pricing_options).toHaveLength(2);
 
     const sqls = postgres.query.mock.calls.map(([sql]) => sql);
     const productSql = sqls.find((sql) => sql.includes('pi.image_url'));
+    expect(productSql).toContain('p.product_code');
+    expect(productSql).toContain('p.model');
+    expect(productSql).toContain('p.drive_file_id');
+    expect(productSql).toContain('p.is_active = true');
+    expect(productSql).toContain('c.is_active = true');
     expect(productSql).toContain('pi.permission_approved = true');
     expect(productSql).toContain('ORDER BY pi.sort_order ASC, pi.id ASC');
     expect(productSql).toContain('SELECT MIN(pr.min_unit_price)');
     expect(productSql).toContain('pr.owner_approved = true');
     expect(productSql).toContain('pr.valid_from <= CURRENT_DATE');
     expect(productSql).toContain('pr.valid_until >= CURRENT_DATE');
+    expect(productSql).toContain("NOT ILIKE '%placehold.co%'");
 
     const relationSql = sqls.find((sql) =>
       sql.includes('FROM public.product_materials pm')
@@ -737,17 +753,16 @@ describe('catalogRepository — 6 tabel katalog live', () => {
     expect(relationSql).toContain('pr.material_id IS NULL');
   });
 
-  it('mendukung filter alias dan getProductBySlug alias, null bila tabel berisi tapi tidak cocok', async () => {
-    const byAlias = await catalogRepository.getProducts(
-      'kemeja-pdl-instansi-drill'
-    );
-    expect(byAlias.map((product) => product.slug)).toEqual(['kemeja-pdl']);
+  it('mendukung lookup produk via kode/slug DS dan null bila tidak cocok', async () => {
+    const byCode = await catalogRepository.getProducts('PR017');
+    expect(byCode.map((product) => product.slug)).toEqual([
+      'kemeja-cotton-poplin-lengan-pendek'
+    ]);
 
-    const detail = await catalogRepository.getProductBySlug(
-      'kemeja-pdl-instansi-drill'
-    );
-    expect(detail.slug).toBe('kemeja-pdl');
-    expect(detail.fabric_prices['american-drill']).toBe(123000);
+    const detail = await catalogRepository.getProductBySlug('PR017');
+    expect(detail.slug).toBe('kemeja-cotton-poplin-lengan-pendek');
+    expect(detail.product_code).toBe('PR017');
+    expect(detail.fabric_prices['cotton-poplin']).toBe(100000);
 
     const missing = await catalogRepository.getProductBySlug(
       'slug-tidak-ada'
@@ -761,13 +776,13 @@ describe('catalogRepository — 6 tabel katalog live', () => {
     expect(fabrics).toHaveLength(2);
     expect(fabrics[0].id).toBe(2);
     expect(typeof fabrics[0].id).toBe('number');
-    expect(fabrics[0].code).toBe('american-drill');
+    expect(fabrics[0].code).toBe('cotton-poplin');
     expect(fabrics[0].price_modifier).toBe(0);
-    expect(fabrics[0].best_for).toBe('Kemeja lapangan');
-    expect(fabrics[0].gsm).toBe('250 gsm');
+    expect(fabrics[0].best_for).toBe('Kemeja');
+    expect(fabrics[0].gsm).toBe('200 gsm');
 
-    const fabric = await catalogRepository.getFabricByCode('AMERICAN-DRILL');
-    expect(fabric.code).toBe('american-drill');
+    const fabric = await catalogRepository.getFabricByCode('COTTON-POPLIN');
+    expect(fabric.code).toBe('cotton-poplin');
     expect(fabric.price_modifier).toBe(0);
 
     const missing = await catalogRepository.getFabricByCode('tidak-ada');
@@ -782,17 +797,19 @@ describe('catalogRepository — 6 tabel katalog live', () => {
 
   it('calculateQuote memakai fabricPricesOverride bila diberikan', () => {
     const quote = calculateQuote({
-      productId: 'kemeja-pdl',
-      fabricId: 'american-drill',
+      productId: 'kemeja-cotton-poplin-lengan-pendek',
+      fabricId: 'cotton-poplin',
       quantity: 24,
-      fabricPricesOverride: { 'american-drill': 150000 }
+      fabricPricesOverride: { 'cotton-poplin': 150000 }
     });
 
     expect(quote.unitBasePrice).toBe(150000);
+    expect(quote.unitBasePriceMin).toBe(150000);
+    expect(quote.unitBasePriceMax).toBe(150000);
     expect(quote.subtotalBase).toBe(3600000);
   });
 
-  it('POST /orders/estimate meneruskan fabric_prices DB ke calculateQuote', async () => {
+  it('POST /orders/estimate mempertahankan rentang tarif DS untuk produk kanonik', async () => {
     const { server, baseUrl } = await startTestServer(app);
 
     try {
@@ -800,18 +817,23 @@ describe('catalogRepository — 6 tabel katalog live', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          customer_name: 'Uji Override',
+          customer_name: 'Uji Repo DS',
           organization_name: 'QA',
-          product_slug: 'kemeja-pdl',
-          fabric_code: 'american-drill',
+          product_slug: 'kemeja-cotton-poplin-lengan-pendek',
+          fabric_code: 'cotton-poplin',
           quantity: 24
         })
       });
 
       expect(res.status).toBe(200);
       const json = await res.json();
-      expect(json.data.quote.unitBasePrice).toBe(123000);
-      expect(json.data.quote.fabricId).toBe('american-drill');
+      expect(json.data.quote.unitBasePriceMin).toBe(100000);
+      expect(json.data.quote.unitBasePriceMax).toBe(110000);
+      expect(json.data.quote.unitBasePrice).toBe(110000);
+      expect(json.data.quote.fabricId).toBe('cotton-poplin');
+      expect(json.data.estimated_min).toBe(2400000);
+      expect(json.data.estimated_max).toBe(2640000);
+      expect(json.data.estimated_total).toBe(2640000);
     } finally {
       await closeServer(server);
     }
