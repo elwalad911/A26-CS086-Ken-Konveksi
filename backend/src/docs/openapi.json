@@ -423,6 +423,31 @@
         }
       }
     },
+    "/api/v1/uploads/image": {
+      "post": {
+        "tags": ["Upload"],
+        "summary": "Unggah gambar produk ke Cloudinary (Admin)",
+        "description": "Menerima data URL gambar (`JPEG`/`PNG`/`WebP`/`GIF`), mengunggah ke Cloudinary menggunakan signed upload, dan mengembalikan `secure_url`. Wajib autentikasi admin.",
+        "operationId": "uploadImage",
+        "responses": {
+          "201": {
+            "description": "Gambar berhasil diunggah ke Cloudinary."
+          },
+          "400": {
+            "description": "Format atau data gambar tidak valid."
+          },
+          "401": {
+            "description": "Autentikasi diperlukan."
+          },
+          "502": {
+            "description": "Gagal mengunggah gambar ke Cloudinary."
+          },
+          "503": {
+            "description": "Cloudinary belum dikonfigurasi."
+          }
+        }
+      }
+    },
     "/api/v1/orders": {
       "get": {
         "tags": ["Pesanan"],

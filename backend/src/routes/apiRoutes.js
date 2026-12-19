@@ -20,6 +20,7 @@ const {
 const { handleChat } = require('../controllers/chatController');
 const { getHealth, getReadiness } = require('../controllers/healthController');
 const { login, logout, me } = require('../controllers/authController');
+const { uploadImage } = require('../controllers/uploadController');
 const { authMiddleware } = require('../middlewares/authMiddleware');
 const { chatLimiter } = require('../middleware/rateLimit');
 
@@ -39,6 +40,9 @@ router.post('/products', authMiddleware, createProduct);
 router.put('/products/:id', authMiddleware, updateProduct);
 router.delete('/products/:id', authMiddleware, deleteProduct);
 router.get('/fabrics', getFabrics);
+
+// Upload Gambar Produk ke Cloudinary (Admin)
+router.post('/uploads/image', authMiddleware, uploadImage);
 
 // Kalkulator Estimasi & Generator WA
 router.post('/orders/estimate', calculateOrderEstimate);

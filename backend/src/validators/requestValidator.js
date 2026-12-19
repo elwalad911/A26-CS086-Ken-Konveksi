@@ -149,7 +149,8 @@ const baseProductFields = {
   ).messages({
     'number.positive': 'Harga bahan harus lebih dari 0'
   }),
-  image_url: Joi.string().trim().max(1000).allow('', null)
+  image_url: Joi.string().trim().max(1000).allow('', null),
+  gallery: Joi.array().items(Joi.string().trim().min(1).max(1000)).max(10)
 };
 
 const createProductSchema = Joi.object({
@@ -171,7 +172,8 @@ const createProductSchema = Joi.object({
   aliases: baseProductFields.aliases.default([]),
   compatible_fabrics: baseProductFields.compatible_fabrics.required(),
   fabric_prices: baseProductFields.fabric_prices.required(),
-  image_url: baseProductFields.image_url.default('')
+  image_url: baseProductFields.image_url.default(''),
+  gallery: baseProductFields.gallery.default([])
 })
   .custom((value, helpers) => {
     if (value.estimated_days_max < value.estimated_days_min) {
@@ -292,6 +294,18 @@ const updateOrderNoteSchema = Joi.object(baseOrderNoteFields)
     'object.min': 'Minimal satu field harus diubah'
   });
 
+const uploadImageSchema = Joi.object({
+  image: Joi.string().trim().min(20).required().messages({
+    'string.empty': 'Data gambar wajib dikirim',
+    'any.required': 'Data gambar wajib dikirim'
+  }),
+  folder: Joi.string().trim().max(120).pattern(/^[a-zA-Z0-9/_-]+$/).allow('', null)
+})
+  .required()
+  .messages({
+    'any.required': 'Request body JSON wajib dikirim'
+  });
+
 module.exports = {
   estimateSchema,
   chatSchema,
@@ -299,5 +313,6 @@ module.exports = {
   createProductSchema,
   updateProductSchema,
   createOrderNoteSchema,
-  updateOrderNoteSchema
+  updateOrderNoteSchema,
+  uploadImageSchema
 };
