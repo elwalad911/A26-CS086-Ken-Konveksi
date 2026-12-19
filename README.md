@@ -1,4 +1,4 @@
-# KEN KONVEKSI — Digitalisasi Katalog & Pemesanan Custom UMKM
+# KEN KONVEKSI — Digitalisasi Katalog Produk dan Simulasi Pemesanan Kustom pada Usaha Ken Konveksi Pintar Berbasis AI   
 
 Website katalog portofolio dan pemesanan *custom* untuk memperluas jangkauan pelanggan baru bagi UMKM **KEN KONVEKSI**. Proyek ini dikembangkan oleh **Tim A26-CS086** dalam program **Asah 2026 (Dicoding × GoTo)**.
 
