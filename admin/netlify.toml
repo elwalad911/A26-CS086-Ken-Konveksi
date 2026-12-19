@@ -1,0 +1,32 @@
+[build]
+  command = "npm ci && npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+# Opsional (disarankan untuk cookie sesi HttpOnly same-origin):
+# Ganti <your-backend-site> dengan domain Netlify backend yang sudah di-deploy,
+# aktifkan blok di bawah ini, lalu set VITE_API_URL=/api/v1 di Netlify Env Vars.
+# [[redirects]]
+#   from = "/api/*"
+#   to = "https://<your-backend-site>.netlify.app/api/:splat"
+#   status = 200
+#   force = true
+
+# Fallback static path agar aman bila URL non-hash diakses langsung
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[dev]
+  command = "npm run dev"
+  targetPort = 5174
+  framework = "vite"
+  autoLaunch = false
