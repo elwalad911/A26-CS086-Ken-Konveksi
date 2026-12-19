@@ -91,12 +91,12 @@ describe('Dokumentasi API', () => {
       expect(spec.paths[routePath]).toBeDefined();
     }
 
-    // Setiap operasi wajib mendokumentasikan minimal response 200.
+    // Setiap operasi wajib mendokumentasikan minimal response sukses (200/201).
     for (const [routePath, methods] of Object.entries(spec.paths)) {
       for (const [method, operation] of Object.entries(methods)) {
-        if (!operation.responses?.['200']) {
+        if (!operation.responses?.['200'] && !operation.responses?.['201']) {
           throw new Error(
-            `${method.toUpperCase()} ${routePath} tidak punya response 200`
+            `${method.toUpperCase()} ${routePath} tidak punya response sukses (200/201)`
           );
         }
       }

@@ -4,12 +4,23 @@ const router = express.Router();
 const {
   getProducts,
   getProductBySlug,
+  createProduct,
+  updateProduct,
+  deleteProduct,
   getFabrics
 } = require('../controllers/productController');
-const { calculateOrderEstimate } = require('../controllers/orderController');
+const {
+  calculateOrderEstimate,
+  listOrders,
+  getOrder,
+  createOrder,
+  updateOrder,
+  deleteOrder
+} = require('../controllers/orderController');
 const { handleChat } = require('../controllers/chatController');
 const { getHealth, getReadiness } = require('../controllers/healthController');
 const { login, logout, me } = require('../controllers/authController');
+const { uploadImage } = require('../controllers/uploadController');
 const { authMiddleware } = require('../middlewares/authMiddleware');
 const { chatLimiter } = require('../middleware/rateLimit');
 
@@ -25,10 +36,23 @@ router.get('/auth/me', authMiddleware, me);
 // Katalog & Bahan
 router.get('/products', getProducts);
 router.get('/products/:slug', getProductBySlug);
+router.post('/products', authMiddleware, createProduct);
+router.put('/products/:id', authMiddleware, updateProduct);
+router.delete('/products/:id', authMiddleware, deleteProduct);
 router.get('/fabrics', getFabrics);
+
+// Upload Gambar Produk ke Cloudinary (Admin)
+router.post('/uploads/image', authMiddleware, uploadImage);
 
 // Kalkulator Estimasi & Generator WA
 router.post('/orders/estimate', calculateOrderEstimate);
+
+// CRUD Catatan Pesanan (Admin)
+router.get('/orders', authMiddleware, listOrders);
+router.post('/orders', authMiddleware, createOrder);
+router.get('/orders/:id', authMiddleware, getOrder);
+router.put('/orders/:id', authMiddleware, updateOrder);
+router.delete('/orders/:id', authMiddleware, deleteOrder);
 
 // Proxy AI Consultant Chatbot (rate limit lebih ketat).
 router.post('/chat', chatLimiter, handleChat);

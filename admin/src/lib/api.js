@@ -67,6 +67,26 @@ export async function fetchProducts(category) {
   return Array.isArray(data?.data) ? data.data : []
 }
 
+export async function fetchProductBySlug(slug) {
+  const { data } = await api.get(`/products/${encodeURIComponent(slug)}`)
+  return data?.data ?? null
+}
+
+export async function createProduct(payload) {
+  const { data } = await api.post('/products', payload)
+  return data?.data ?? null
+}
+
+export async function updateProduct(idOrSlug, payload) {
+  const { data } = await api.put(`/products/${encodeURIComponent(idOrSlug)}`, payload)
+  return data?.data ?? null
+}
+
+export async function deleteProduct(idOrSlug) {
+  const { data } = await api.delete(`/products/${encodeURIComponent(idOrSlug)}`)
+  return data?.data ?? null
+}
+
 export async function fetchFabrics() {
   const { data } = await api.get('/fabrics')
   return Array.isArray(data?.data) ? data.data : []
@@ -75,5 +95,34 @@ export async function fetchFabrics() {
 /** POST /orders/estimate → { quote, formatted_message, whatsapp_url, estimated_total, ... } */
 export async function estimateOrder(payload) {
   const { data } = await api.post('/orders/estimate', payload)
+  return data?.data ?? null
+}
+
+export async function fetchOrders(params) {
+  const { data } = await api.get('/orders', { params })
+  return Array.isArray(data?.data) ? data.data : []
+}
+
+export async function createOrder(payload) {
+  const { data } = await api.post('/orders', payload)
+  return data?.data ?? null
+}
+
+export async function updateOrder(idOrCode, payload) {
+  const { data } = await api.put(`/orders/${encodeURIComponent(idOrCode)}`, payload)
+  return data?.data ?? null
+}
+
+export async function deleteOrder(idOrCode) {
+  const { data } = await api.delete(`/orders/${encodeURIComponent(idOrCode)}`)
+  return data?.data ?? null
+}
+
+/** POST /uploads/image → { url, public_id, width, height, format } */
+export async function uploadImage(imageDataUrl, folder) {
+  const { data } = await api.post('/uploads/image', {
+    image: imageDataUrl,
+    ...(folder ? { folder } : {}),
+  })
   return data?.data ?? null
 }

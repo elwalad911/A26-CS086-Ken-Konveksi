@@ -171,6 +171,113 @@
             "$ref": "#/components/responses/InternalServerError"
           }
         }
+      },
+      "post": {
+        "tags": ["Katalog"],
+        "summary": "Tambah produk baru (Admin)",
+        "description": "Menambahkan produk baru beserta relasi bahan (`product_materials`), aturan harga (`pricing_rules`), dan foto utama opsional (`product_images`). Wajib autentikasi admin.",
+        "operationId": "createProduct",
+        "responses": {
+          "201": {
+            "description": "Produk berhasil dibuat.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi input gagal atau kategori/bahan tidak ditemukan."
+          },
+          "401": {
+            "description": "Autentikasi diperlukan."
+          },
+          "409": {
+            "description": "Slug produk sudah digunakan."
+          },
+          "503": {
+            "description": "Database belum dikonfigurasi."
+          }
+        }
+      }
+    },
+    "/api/v1/products/{id}": {
+      "put": {
+        "tags": ["Katalog"],
+        "summary": "Perbarui produk (Admin)",
+        "description": "Memperbarui data produk berdasarkan `id` numerik atau `slug`. Bila `compatible_fabrics` dan `fabric_prices` dikirim, relasi bahan dan aturan harga produk akan disinkronkan. Wajib autentikasi admin.",
+        "operationId": "updateProduct",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID numerik atau slug produk.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Produk berhasil diperbarui.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi input gagal."
+          },
+          "401": {
+            "description": "Autentikasi diperlukan."
+          },
+          "404": {
+            "description": "Produk tidak ditemukan."
+          },
+          "409": {
+            "description": "Slug produk sudah digunakan."
+          },
+          "503": {
+            "description": "Database belum dikonfigurasi."
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Katalog"],
+        "summary": "Hapus produk (Admin)",
+        "description": "Menghapus produk berdasarkan `id` numerik atau `slug` beserta relasi gambar, bahan, dan aturan harganya. Wajib autentikasi admin.",
+        "operationId": "deleteProduct",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID numerik atau slug produk.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Produk berhasil dihapus."
+          },
+          "401": {
+            "description": "Autentikasi diperlukan."
+          },
+          "404": {
+            "description": "Produk tidak ditemukan."
+          },
+          "503": {
+            "description": "Database belum dikonfigurasi."
+          }
+        }
       }
     },
     "/api/v1/products/{slug}": {
@@ -312,6 +419,162 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/api/v1/uploads/image": {
+      "post": {
+        "tags": ["Upload"],
+        "summary": "Unggah gambar produk ke Cloudinary (Admin)",
+        "description": "Menerima data URL gambar (`JPEG`/`PNG`/`WebP`/`GIF`), mengunggah ke Cloudinary menggunakan signed upload, dan mengembalikan `secure_url`. Wajib autentikasi admin.",
+        "operationId": "uploadImage",
+        "responses": {
+          "201": {
+            "description": "Gambar berhasil diunggah ke Cloudinary."
+          },
+          "400": {
+            "description": "Format atau data gambar tidak valid."
+          },
+          "401": {
+            "description": "Autentikasi diperlukan."
+          },
+          "502": {
+            "description": "Gagal mengunggah gambar ke Cloudinary."
+          },
+          "503": {
+            "description": "Cloudinary belum dikonfigurasi."
+          }
+        }
+      }
+    },
+    "/api/v1/orders": {
+      "get": {
+        "tags": ["Pesanan"],
+        "summary": "Daftar catatan pesanan (Admin)",
+        "description": "Mengambil seluruh catatan pesanan dari tabel `public.order_notes`. Mendukung filter `status` dan pencarian `q`. Wajib autentikasi admin.",
+        "operationId": "listOrders",
+        "responses": {
+          "200": {
+            "description": "Daftar catatan pesanan berhasil diambil."
+          },
+          "401": {
+            "description": "Autentikasi diperlukan."
+          },
+          "503": {
+            "description": "Database belum dikonfigurasi."
+          }
+        }
+      },
+      "post": {
+        "tags": ["Pesanan"],
+        "summary": "Tambah catatan pesanan (Admin)",
+        "description": "Menyimpan catatan pesanan baru ke tabel `public.order_notes`. Kode pesanan `KEN-XXXX` dibuat otomatis bila tidak dikirim. Wajib autentikasi admin.",
+        "operationId": "createOrder",
+        "responses": {
+          "201": {
+            "description": "Catatan pesanan berhasil dibuat."
+          },
+          "400": {
+            "description": "Validasi input gagal."
+          },
+          "401": {
+            "description": "Autentikasi diperlukan."
+          },
+          "409": {
+            "description": "Kode pesanan sudah digunakan."
+          },
+          "503": {
+            "description": "Database belum dikonfigurasi."
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{id}": {
+      "get": {
+        "tags": ["Pesanan"],
+        "summary": "Detail catatan pesanan (Admin)",
+        "description": "Mengambil detail catatan pesanan berdasarkan `id` numerik atau `order_code`. Wajib autentikasi admin.",
+        "operationId": "getOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Detail catatan pesanan ditemukan."
+          },
+          "401": {
+            "description": "Autentikasi diperlukan."
+          },
+          "404": {
+            "description": "Catatan pesanan tidak ditemukan."
+          },
+          "503": {
+            "description": "Database belum dikonfigurasi."
+          }
+        }
+      },
+      "put": {
+        "tags": ["Pesanan"],
+        "summary": "Perbarui catatan pesanan (Admin)",
+        "description": "Memperbarui data atau status catatan pesanan. Perubahan status otomatis dicatat ke riwayat (`history`). Wajib autentikasi admin.",
+        "operationId": "updateOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Catatan pesanan berhasil diperbarui."
+          },
+          "400": {
+            "description": "Validasi input gagal."
+          },
+          "401": {
+            "description": "Autentikasi diperlukan."
+          },
+          "404": {
+            "description": "Catatan pesanan tidak ditemukan."
+          },
+          "503": {
+            "description": "Database belum dikonfigurasi."
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Pesanan"],
+        "summary": "Hapus catatan pesanan (Admin)",
+        "description": "Menghapus catatan pesanan dari tabel `public.order_notes`. Wajib autentikasi admin.",
+        "operationId": "deleteOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Catatan pesanan berhasil dihapus."
+          },
+          "401": {
+            "description": "Autentikasi diperlukan."
+          },
+          "404": {
+            "description": "Catatan pesanan tidak ditemukan."
+          },
+          "503": {
+            "description": "Database belum dikonfigurasi."
           }
         }
       }

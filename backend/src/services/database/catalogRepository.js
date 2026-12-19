@@ -92,6 +92,14 @@ const PRODUCT_RELATIONS_SELECT = `
   ORDER BY pm.product_id ASC, pm.is_default DESC, m.id ASC
 `;
 
+const PRODUCT_IMAGES_SELECT = `
+  SELECT product_id, image_url, sort_order
+  FROM public.product_images
+  WHERE product_id = ANY($1::bigint[])
+    AND permission_approved = true
+  ORDER BY product_id ASC, sort_order ASC, id ASC
+`;
+
 const FABRIC_SELECT = `
   SELECT id, code, name, category_suitability, thickness, characteristics,
          gsm, best_for
@@ -147,7 +155,7 @@ function fallbackFabricByCode(code) {
   return fabric ? toApiFabric(fabric) : null;
 }
 
-function mapProductRow(row, relations = []) {
+function mapProductRow(row, relations = [], images = []) {
   const compatibleFabrics = [];
   const recommendedFabrics = [];
   const fabricPrices = {};
@@ -163,6 +171,11 @@ function mapProductRow(row, relations = []) {
     }
   }
 
+  const primaryImage = row.image_url ?? images[0]?.image_url ?? '';
+  const gallery = images
+    .filter((img) => Number(img.sort_order) > 0 && img.image_url && img.image_url !== primaryImage)
+    .map((img) => img.image_url);
+
   return {
     id: Number(row.id),
     slug: row.slug,
@@ -171,7 +184,8 @@ function mapProductRow(row, relations = []) {
     description: row.description ?? '',
     base_price: toNumber(row.base_price, 0),
     min_order: toNumber(row.min_order, 12),
-    image_url: row.image_url ?? '',
+    image_url: primaryImage,
+    gallery,
     recommended_fabrics: recommendedFabrics,
     is_featured: Boolean(row.is_featured),
     moq: toNumber(row.min_order, 12),
@@ -219,6 +233,23 @@ async function fetchRelationsByProduct(productIds) {
   return relationsByProduct;
 }
 
+async function fetchImagesByProduct(productIds, queryFn = postgres.query) {
+  if (productIds.length === 0) return new Map();
+
+  const { rows } = await queryFn(PRODUCT_IMAGES_SELECT, [productIds]);
+  const imagesByProduct = new Map();
+
+  for (const row of rows) {
+    const key = String(row.product_id);
+    if (!imagesByProduct.has(key)) {
+      imagesByProduct.set(key, []);
+    }
+    imagesByProduct.get(key).push(row);
+  }
+
+  return imagesByProduct;
+}
+
 async function getProducts(category) {
   if (!postgres.isDatabaseConfigured()) {
     return fallbackProducts(category);
@@ -233,11 +264,17 @@ async function getProducts(category) {
       return fallbackProducts(category);
     }
 
-    const relationsByProduct = await fetchRelationsByProduct(
-      rows.map((row) => row.id)
-    );
+    const productIds = rows.map((row) => row.id);
+    const [relationsByProduct, imagesByProduct] = await Promise.all([
+      fetchRelationsByProduct(productIds),
+      fetchImagesByProduct(productIds).catch(() => new Map())
+    ]);
     const products = rows.map((row) =>
-      mapProductRow(row, relationsByProduct.get(String(row.id)) ?? [])
+      mapProductRow(
+        row,
+        relationsByProduct.get(String(row.id)) ?? [],
+        imagesByProduct.get(String(row.id)) ?? []
+      )
     );
 
     return filterProductsByCategory(products, category);
@@ -267,10 +304,14 @@ async function getProductBySlug(slug) {
     );
 
     if (rows.length > 0) {
-      const relationsByProduct = await fetchRelationsByProduct([rows[0].id]);
+      const [relationsByProduct, imagesByProduct] = await Promise.all([
+        fetchRelationsByProduct([rows[0].id]),
+        fetchImagesByProduct([rows[0].id]).catch(() => new Map())
+      ]);
       return mapProductRow(
         rows[0],
-        relationsByProduct.get(String(rows[0].id)) ?? []
+        relationsByProduct.get(String(rows[0].id)) ?? [],
+        imagesByProduct.get(String(rows[0].id)) ?? []
       );
     }
 
@@ -352,10 +393,411 @@ async function getPricingTiers() {
   return DISCOUNT_TIERS;
 }
 
+function createHttpError(statusCode, message) {
+  return Object.assign(new Error(message), { statusCode });
+}
+
+function ensureDatabaseForWrite() {
+  if (!postgres.isDatabaseConfigured()) {
+    throw createHttpError(503, 'Database belum dikonfigurasi untuk operasi tulis.');
+  }
+}
+
+async function resolveCategoryId(client, categorySlug) {
+  const { rows } = await client.query(
+    'SELECT id FROM public.categories WHERE slug = lower(btrim($1)) LIMIT 1',
+    [categorySlug]
+  );
+  if (rows.length === 0) {
+    throw createHttpError(400, `Kategori "${categorySlug}" tidak ditemukan.`);
+  }
+  return rows[0].id;
+}
+
+async function resolveMaterialsByCodes(client, codes) {
+  const uniqueCodes = [...new Set(codes.map((c) => normalizeKey(c)).filter(Boolean))];
+  if (uniqueCodes.length === 0) {
+    throw createHttpError(400, 'Pilih minimal 1 bahan yang tersedia.');
+  }
+
+  const { rows } = await client.query(
+    'SELECT id, code, name FROM public.materials WHERE code = ANY($1::text[]) AND is_active = true',
+    [uniqueCodes]
+  );
+
+  const byCode = new Map(rows.map((row) => [normalizeKey(row.code), row]));
+  const missing = uniqueCodes.filter((code) => !byCode.has(code));
+  if (missing.length > 0) {
+    throw createHttpError(400, `Bahan tidak ditemukan: ${missing.join(', ')}`);
+  }
+
+  return uniqueCodes.map((code) => byCode.get(code));
+}
+
+async function findExistingProductRow(client, idOrSlug) {
+  const raw = String(idOrSlug ?? '').trim();
+  if (!raw) return null;
+
+  const isNumericId = /^\d+$/.test(raw);
+  const { rows } = await client.query(
+    isNumericId
+      ? 'SELECT * FROM public.products WHERE id = $1 LIMIT 1'
+      : 'SELECT * FROM public.products WHERE slug = lower(btrim($1)) LIMIT 1',
+    [isNumericId ? Number(raw) : raw]
+  );
+  return rows[0] || null;
+}
+
+async function fetchProductByIdWithClient(client, productId) {
+  const { rows } = await client.query(
+    `${PRODUCT_SELECT.replace('WHERE p.is_active = true', 'WHERE p.id = $1')} LIMIT 1`,
+    [productId]
+  );
+  if (rows.length === 0) return null;
+
+  const { rows: relRows } = await client.query(PRODUCT_RELATIONS_SELECT, [[productId]]);
+  const imagesByProduct = await fetchImagesByProduct([productId], (text, params) =>
+    client.query(text, params)
+  ).catch(() => new Map());
+  return mapProductRow(rows[0], relRows, imagesByProduct.get(String(productId)) ?? []);
+}
+
+async function replaceProductMaterialsAndPrices(client, productId, materials, fabricPrices) {
+  await client.query('DELETE FROM public.pricing_rules WHERE product_id = $1', [productId]);
+  await client.query('DELETE FROM public.product_materials WHERE product_id = $1', [productId]);
+
+  for (let i = 0; i < materials.length; i += 1) {
+    const material = materials[i];
+    const price = Number(fabricPrices?.[material.code]);
+    if (!Number.isFinite(price) || price <= 0) {
+      throw createHttpError(
+        400,
+        `Harga untuk bahan "${material.code}" wajib diisi dan lebih dari 0.`
+      );
+    }
+
+    await client.query(
+      `INSERT INTO public.product_materials (product_id, material_id, is_default)
+       VALUES ($1, $2, $3)`,
+      [productId, material.id, i === 0]
+    );
+
+    await client.query(
+      `INSERT INTO public.pricing_rules (
+         product_id, material_id, min_quantity, max_quantity,
+         min_unit_price, max_unit_price,
+         source_type, owner_approved, owner_approved_at, is_active
+       )
+       VALUES ($1, $2, 1, NULL, $3, $3, 'owner', true, NOW(), true)`,
+      [productId, material.id, price]
+    );
+  }
+}
+
+async function upsertPrimaryProductImage(client, productId, imageUrl, altText) {
+  const trimmed = typeof imageUrl === 'string' ? imageUrl.trim() : '';
+  await client.query(
+    'DELETE FROM public.product_images WHERE product_id = $1 AND sort_order = 0',
+    [productId]
+  );
+
+  if (trimmed) {
+    await client.query(
+      `INSERT INTO public.product_images (product_id, image_url, alt_text, sort_order, permission_approved)
+       VALUES ($1, $2, $3, 0, true)
+       ON CONFLICT (product_id, md5(image_url)) DO UPDATE SET
+         sort_order = 0,
+         alt_text = EXCLUDED.alt_text,
+         permission_approved = true`,
+      [productId, trimmed, altText]
+    );
+  }
+}
+
+async function replaceGalleryImages(client, productId, galleryUrls, primaryUrl, altText) {
+  await client.query(
+    'DELETE FROM public.product_images WHERE product_id = $1 AND sort_order > 0',
+    [productId]
+  );
+
+  const seen = new Set();
+  if (typeof primaryUrl === 'string' && primaryUrl.trim()) {
+    seen.add(primaryUrl.trim());
+  }
+
+  let order = 1;
+  for (const rawUrl of galleryUrls || []) {
+    const trimmed = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+
+    await client.query(
+      `INSERT INTO public.product_images (product_id, image_url, alt_text, sort_order, permission_approved)
+       VALUES ($1, $2, $3, $4, true)
+       ON CONFLICT (product_id, md5(image_url)) DO UPDATE SET
+         sort_order = EXCLUDED.sort_order,
+         alt_text = EXCLUDED.alt_text,
+         permission_approved = true`,
+      [productId, trimmed, `${altText} (${order})`, order]
+    );
+    order += 1;
+  }
+}
+
+async function createProduct(payload) {
+  ensureDatabaseForWrite();
+
+  const pool = postgres.getPool();
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const categoryId = await resolveCategoryId(client, payload.category);
+    const materials = await resolveMaterialsByCodes(client, payload.compatible_fabrics);
+
+    let inserted;
+    try {
+      const { rows } = await client.query(
+        `INSERT INTO public.products (
+           category_id, name, slug, description, is_active,
+           min_order, is_featured, supports_long_sleeve, long_sleeve_surcharge,
+           supports_zipper, estimated_days_min, estimated_days_max,
+           default_print_method, highlights, aliases
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::jsonb, $15::text[])
+         RETURNING id`,
+        [
+          categoryId,
+          payload.name,
+          payload.slug,
+          payload.description ?? '',
+          payload.is_active !== false,
+          payload.min_order ?? 12,
+          Boolean(payload.is_featured),
+          Boolean(payload.supports_long_sleeve),
+          payload.long_sleeve_surcharge ?? 0,
+          Boolean(payload.supports_zipper),
+          payload.estimated_days_min ?? 7,
+          payload.estimated_days_max ?? 14,
+          payload.default_print_method ?? 'polos',
+          JSON.stringify(payload.highlights ?? []),
+          payload.aliases ?? []
+        ]
+      );
+      inserted = rows[0];
+    } catch (error) {
+      if (error?.code === '23505') {
+        throw createHttpError(409, `Slug "${payload.slug}" sudah digunakan produk lain.`);
+      }
+      throw error;
+    }
+
+    await replaceProductMaterialsAndPrices(client, inserted.id, materials, payload.fabric_prices);
+
+    if (payload.image_url && String(payload.image_url).trim()) {
+      await upsertPrimaryProductImage(client, inserted.id, payload.image_url, payload.name);
+    }
+
+    if (Array.isArray(payload.gallery) && payload.gallery.length > 0) {
+      await replaceGalleryImages(
+        client,
+        inserted.id,
+        payload.gallery,
+        payload.image_url,
+        payload.name
+      );
+    }
+
+    const created = await fetchProductByIdWithClient(client, inserted.id);
+    await client.query('COMMIT');
+    return created;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function updateProduct(idOrSlug, payload) {
+  ensureDatabaseForWrite();
+
+  const pool = postgres.getPool();
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const existing = await findExistingProductRow(client, idOrSlug);
+    if (!existing) {
+      await client.query('ROLLBACK').catch(() => {});
+      return null;
+    }
+
+    const nextDaysMin = payload.estimated_days_min ?? existing.estimated_days_min;
+    const nextDaysMax = payload.estimated_days_max ?? existing.estimated_days_max;
+    if (nextDaysMax < nextDaysMin) {
+      throw createHttpError(400, 'Lama pengerjaan maksimum harus >= minimum.');
+    }
+
+    const setClauses = [];
+    const values = [];
+    const pushField = (column, value, cast = '') => {
+      values.push(value);
+      setClauses.push(`${column} = $${values.length}${cast}`);
+    };
+
+    if (payload.category !== undefined) {
+      const categoryId = await resolveCategoryId(client, payload.category);
+      pushField('category_id', categoryId);
+    }
+    if (payload.name !== undefined) pushField('name', payload.name);
+    if (payload.slug !== undefined) pushField('slug', payload.slug);
+    if (payload.description !== undefined) pushField('description', payload.description ?? '');
+    if (payload.is_active !== undefined) pushField('is_active', Boolean(payload.is_active));
+    if (payload.min_order !== undefined) pushField('min_order', payload.min_order);
+    if (payload.is_featured !== undefined) pushField('is_featured', Boolean(payload.is_featured));
+    if (payload.supports_long_sleeve !== undefined) {
+      pushField('supports_long_sleeve', Boolean(payload.supports_long_sleeve));
+    }
+    if (payload.long_sleeve_surcharge !== undefined) {
+      pushField('long_sleeve_surcharge', payload.long_sleeve_surcharge);
+    }
+    if (payload.supports_zipper !== undefined) {
+      pushField('supports_zipper', Boolean(payload.supports_zipper));
+    }
+    if (payload.estimated_days_min !== undefined) {
+      pushField('estimated_days_min', payload.estimated_days_min);
+    }
+    if (payload.estimated_days_max !== undefined) {
+      pushField('estimated_days_max', payload.estimated_days_max);
+    }
+    if (payload.default_print_method !== undefined) {
+      pushField('default_print_method', payload.default_print_method);
+    }
+    if (payload.highlights !== undefined) {
+      pushField('highlights', JSON.stringify(payload.highlights), '::jsonb');
+    }
+    if (payload.aliases !== undefined) {
+      pushField('aliases', payload.aliases, '::text[]');
+    }
+
+    if (setClauses.length > 0) {
+      values.push(existing.id);
+      try {
+        await client.query(
+          `UPDATE public.products SET ${setClauses.join(', ')} WHERE id = $${values.length}`,
+          values
+        );
+      } catch (error) {
+        if (error?.code === '23505') {
+          throw createHttpError(409, `Slug "${payload.slug}" sudah digunakan produk lain.`);
+        }
+        throw error;
+      }
+    }
+
+    if (payload.compatible_fabrics !== undefined) {
+      if (!payload.fabric_prices) {
+        throw createHttpError(400, 'fabric_prices wajib dikirim saat mengubah compatible_fabrics.');
+      }
+      const materials = await resolveMaterialsByCodes(client, payload.compatible_fabrics);
+      await replaceProductMaterialsAndPrices(client, existing.id, materials, payload.fabric_prices);
+    } else if (payload.fabric_prices !== undefined) {
+      const codes = Object.keys(payload.fabric_prices);
+      if (codes.length > 0) {
+        const materials = await resolveMaterialsByCodes(client, codes);
+        for (const material of materials) {
+          const price = Number(payload.fabric_prices[material.code]);
+          if (!Number.isFinite(price) || price <= 0) {
+            throw createHttpError(400, `Harga untuk bahan "${material.code}" harus lebih dari 0.`);
+          }
+          await client.query(
+            `UPDATE public.pricing_rules
+                SET min_unit_price = $3, max_unit_price = $3
+              WHERE product_id = $1 AND material_id = $2 AND is_active = true`,
+            [existing.id, material.id, price]
+          );
+        }
+      }
+    }
+
+    if (payload.image_url !== undefined) {
+      await upsertPrimaryProductImage(
+        client,
+        existing.id,
+        payload.image_url,
+        payload.name ?? existing.name
+      );
+    }
+
+    if (payload.gallery !== undefined) {
+      let currentPrimary = payload.image_url;
+      if (currentPrimary === undefined) {
+        const { rows: primaryRows } = await client.query(
+          'SELECT image_url FROM public.product_images WHERE product_id = $1 AND sort_order = 0 LIMIT 1',
+          [existing.id]
+        );
+        currentPrimary = primaryRows[0]?.image_url ?? '';
+      }
+      await replaceGalleryImages(
+        client,
+        existing.id,
+        payload.gallery,
+        currentPrimary,
+        payload.name ?? existing.name
+      );
+    }
+
+    const updated = await fetchProductByIdWithClient(client, existing.id);
+    await client.query('COMMIT');
+    return updated;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function deleteProduct(idOrSlug) {
+  ensureDatabaseForWrite();
+
+  const pool = postgres.getPool();
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const existing = await findExistingProductRow(client, idOrSlug);
+    if (!existing) {
+      await client.query('ROLLBACK').catch(() => {});
+      return null;
+    }
+
+    const { rows } = await client.query(
+      'DELETE FROM public.products WHERE id = $1 RETURNING id, slug, name',
+      [existing.id]
+    );
+
+    await client.query('COMMIT');
+    return rows[0] ? { id: Number(rows[0].id), slug: rows[0].slug, name: rows[0].name } : null;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   getProducts,
   getProductBySlug,
   getFabrics,
   getFabricByCode,
-  getPricingTiers
+  getPricingTiers,
+  createProduct,
+  updateProduct,
+  deleteProduct
 };

@@ -18,7 +18,7 @@ const ROUTES = {
   '/orders': { page: OrdersPage, title: 'Pesanan' },
   '/products': { page: ProductsPage, title: 'Produk' },
   '/products/new': { page: ProductFormPage, title: 'Tambah Produk' },
-  '/products/edit': { page: ProductFormPage, title: 'Edit Draft Produk' },
+  '/products/edit': { page: ProductFormPage, title: 'Edit Produk' },
   '/fabrics': { page: FabricsPage, title: 'Bahan' },
   '/our-work': { page: OurWorkPage, title: 'Our Work' },
   '/analytics': { page: AnalyticsPage, title: 'Analisis Usaha' },
