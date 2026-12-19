@@ -20,7 +20,10 @@ function mapProduct(product) {
   const highest = prices.length ? Math.max(...prices) : lowest
   const category = String(product.category ?? '').toLowerCase()
   const label = CATEGORY_LABELS[category] ?? category
+  const rawImageUrl = typeof product.image_url === 'string' ? product.image_url.trim() : ''
+  const resolvedImg = rawImageUrl || import.meta.env.BASE_URL + 'images/' + productImage(product.slug, label)
   return {
+    id: product.id ?? null,
     slug: product.slug,
     name: product.name,
     category,
@@ -31,11 +34,16 @@ function mapProduct(product) {
     compatible_fabrics: compatible,
     fabric_prices: fabricPrices,
     default_print_method: product.default_print_method ?? product.defaultPrintMethod ?? 'polos',
+    supports_long_sleeve: Boolean(product.supports_long_sleeve ?? product.supportsLongSleeve),
+    long_sleeve_surcharge: Number(product.long_sleeve_surcharge ?? product.longSleeveSurcharge ?? 0),
+    supports_zipper: Boolean(product.supports_zipper ?? product.supportsZipper),
     estimated_days_min: Number(product.estimated_days_min ?? product.estimatedDaysMin ?? 7),
     estimated_days_max: Number(product.estimated_days_max ?? product.estimatedDaysMax ?? 14),
     highlights: Array.isArray(product.highlights) ? product.highlights : [],
+    aliases: Array.isArray(product.aliases) ? product.aliases : [],
     is_featured: Boolean(product.is_featured),
-    img: import.meta.env.BASE_URL + 'images/' + productImage(product.slug, label),
+    image_url: rawImageUrl,
+    img: resolvedImg,
   }
 }
 
