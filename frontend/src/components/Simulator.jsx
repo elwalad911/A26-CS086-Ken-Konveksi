@@ -51,6 +51,11 @@ export default function Simulator({ productSlug, onProduct }) {
   const tooFew = Boolean(product) && total < product.min_order
   const bump = (size, delta) =>
     setQty((current) => ({ ...current, [size]: Math.max(0, current[size] + delta) }))
+  const updateQty = (size, value) => {
+    const parsed = value === '' ? 0 : Number.parseInt(value, 10)
+    if (Number.isNaN(parsed)) return
+    setQty((current) => ({ ...current, [size]: Math.max(0, parsed) }))
+  }
 
   const notes = [note.trim(), file && `File desain: ${file}`]
     .filter(Boolean)
@@ -240,7 +245,7 @@ export default function Simulator({ productSlug, onProduct }) {
               </label>
             </div>
 
-            <div>
+            {/* <div>
               <Label>Warna</Label>
               <div className="mt-3 flex items-center gap-2">
                 {COLORS.map((option) => (
@@ -251,7 +256,7 @@ export default function Simulator({ productSlug, onProduct }) {
                 ))}
                 <span className="ml-1 text-[11px] text-muted">{color}</span>
               </div>
-            </div>
+            </div> */}
 
             <div>
               <div className="flex justify-between"><Label>Jumlah per ukuran *</Label><span className="font-mono text-[10px]">Total {total} pcs</span></div>
@@ -260,9 +265,18 @@ export default function Simulator({ productSlug, onProduct }) {
                   <div key={size} className={`p-3 text-center ${index ? 'border-l border-ink' : ''} ${qty[size] ? 'bg-rule/60' : ''}`}>
                     <p className="font-mono text-[9px]">{size}</p>
                     <div className="mt-2 flex items-center justify-between">
-                      <button aria-label={`Kurangi ${size}`} onClick={() => bump(size, -1)} className="cursor-pointer text-muted hover:text-ink"><Minus size={12} /></button>
-                      <span className="text-[15px] tabular-nums">{qty[size]}</span>
-                      <button aria-label={`Tambah ${size}`} onClick={() => bump(size, 1)} className="cursor-pointer text-muted hover:text-ink"><Plus size={12} /></button>
+                      <button type="button" aria-label={`Kurangi ${size}`} onClick={() => bump(size, -1)} className="shrink-0 cursor-pointer text-muted hover:text-ink"><Minus size={12} /></button>
+                      <input
+                        type="number"
+                        min={0}
+                        inputMode="numeric"
+                        aria-label={`Jumlah ${size}`}
+                        value={qty[size]}
+                        onChange={(e) => updateQty(size, e.target.value)}
+                        onFocus={(e) => e.target.select()}
+                        className="w-full min-w-0 bg-transparent text-center text-[15px] tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      />
+                      <button type="button" aria-label={`Tambah ${size}`} onClick={() => bump(size, 1)} className="shrink-0 cursor-pointer text-muted hover:text-ink"><Plus size={12} /></button>
                     </div>
                   </div>
                 ))}
