@@ -148,9 +148,9 @@ export default function Catalog({ category, onCategory, searchQuery = '', onSear
                   className="group cursor-pointer border border-ink bg-surface text-left transition hover:-translate-y-0.5 hover:shadow-[4px_4px_0_0_#222]"
                 >
                   <div className="relative aspect-[3/4] overflow-hidden bg-rule">
-                    {product.img ? (
+                    {product.image_url ? (
                       <img
-                        src={'/images/' + product.img}
+                        src={'/images/' + product.image_url}
                         alt={product.name}
                         loading="lazy"
                         className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
