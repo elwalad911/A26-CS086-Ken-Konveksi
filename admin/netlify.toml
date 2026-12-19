@@ -1,18 +1,16 @@
 [build]
-  command = "npm ci && npm run build"
+  command = "npm ci && VITE_API_URL=${VITE_API_URL:-/api/v1} VITE_WEBSITE_URL=${VITE_WEBSITE_URL:-https://ken-konveksi.netlify.app} npm run build"
   publish = "dist"
 
 [build.environment]
   NODE_VERSION = "24"
 
-# Opsional (disarankan untuk cookie sesi HttpOnly same-origin):
-# Ganti <your-backend-site> dengan domain Netlify backend yang sudah di-deploy,
-# aktifkan blok di bawah ini, lalu set VITE_API_URL=/api/v1 di Netlify Env Vars.
-# [[redirects]]
-#   from = "/api/*"
-#   to = "https://<your-backend-site>.netlify.app/api/:splat"
-#   status = 200
-#   force = true
+# Proxy same-origin ke backend yang sudah di-deploy agar cookie HttpOnly & CORS aman
+[[redirects]]
+  from = "/api/*"
+  to = "https://ken-konveksi.netlify.app/api/:splat"
+  status = 200
+  force = true
 
 # Fallback static path agar aman bila URL non-hash diakses langsung
 [[redirects]]
