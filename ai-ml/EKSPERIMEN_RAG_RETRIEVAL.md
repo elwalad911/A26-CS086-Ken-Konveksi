@@ -1,6 +1,6 @@
 # Laporan Eksperimen Perbandingan Konfigurasi RAG (OpenAI + Pinecone)
 
-Dokumen ini merangkum eksperimen evaluasi dan perbandingan konfigurasi **Retrieval-Augmented Generation (RAG)** untuk AI Consultant Ken Konveksi menggunakan **Pinecone Vector Store** dan **model OpenAI (`gpt-4o-mini`)**. Eksperimen dijalankan menggunakan skrip [`backend/scripts/ragExperiment.js`](../backend/scripts/ragExperiment.js) pada set pertanyaan uji yang sama dengan metrik **Hit Rate@3** dan **Mean Reciprocal Rank (MRR)**.
+Dokumen ini merangkum eksperimen evaluasi dan perbandingan konfigurasi **Retrieval-Augmented Generation (RAG)** untuk AI Consultant Ken Konveksi menggunakan **Pinecone Vector Store** dan **model OpenAI (`gpt-4o-mini`)**.
 
 ---
 

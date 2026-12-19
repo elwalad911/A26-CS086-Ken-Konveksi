@@ -50,7 +50,6 @@ export default function ProductDetailPage({ productSlug }) {
   }
 
   const materials = product.materials || []
-  console.log("🚀 ~ ProductDetailPage ~ product:", product.image_url)
   const categoryPath = '/?kategori=' + encodeURIComponent(product.cat) + '#katalog'
 
   return (
