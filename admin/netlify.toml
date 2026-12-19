@@ -1,9 +1,10 @@
 [build]
-  command = "npm ci && VITE_API_URL=${VITE_API_URL:-/api/v1} VITE_WEBSITE_URL=${VITE_WEBSITE_URL:-https://ken-konveksi.netlify.app} npm run build"
+  command = "npm ci --include=dev && VITE_API_URL=${VITE_API_URL:-/api/v1} VITE_WEBSITE_URL=${VITE_WEBSITE_URL:-https://ken-konveksi.netlify.app} npm run build"
   publish = "dist"
 
 [build.environment]
   NODE_VERSION = "24"
+  NPM_FLAGS = "--include=dev"
 
 # Proxy same-origin ke backend yang sudah di-deploy agar cookie HttpOnly & CORS aman
 [[redirects]]
