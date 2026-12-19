@@ -11,6 +11,8 @@ export const API_BASE_URL = (
 export const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: 15000,
+  // Wajib agar cookie HttpOnly sesi admin ikut terkirim lintas origin.
+  withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
 })
 
@@ -37,6 +39,21 @@ api.interceptors.response.use(
     )
   },
 )
+
+export async function loginAdmin(email, password) {
+  const { data } = await api.post('/auth/login', { email, password })
+  return data?.data ?? null
+}
+
+export async function fetchCurrentAdmin() {
+  const { data } = await api.get('/auth/me')
+  return data?.data?.user ?? data?.data ?? null
+}
+
+export async function logoutAdmin() {
+  const { data } = await api.post('/auth/logout')
+  return data ?? null
+}
 
 export async function fetchHealth() {
   const { data } = await api.get('/health', { timeout: 6000 })

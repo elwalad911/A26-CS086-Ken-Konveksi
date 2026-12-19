@@ -26,27 +26,26 @@ Kedua mode ditandai jelas di UI.
 | Variabel | Default | Keterangan |
 |---|---|---|
 | `VITE_API_URL` | `http://localhost:5000/api/v1` | Base URL backend (sama dengan frontend). |
-| `VITE_ADMIN_EMAIL` | `admin@kenkonveksi.com` | Email login admin. |
-| `VITE_ADMIN_PASSWORD_HASH` | hash dari `admin123` | SHA-256 password. Buat dengan `npm run hash-password -- passwordKamu`. |
-| `VITE_ADMIN_NAME` | `Admin` | Nama yang tampil di panel. |
+| `VITE_API_BASE_URL` | `http://localhost:5000/api/v1` | Alias kompatibilitas untuk `VITE_API_URL`. |
 | `VITE_STREAMLIT_URL` | `https://kendashboard.streamlit.app/?embed=true` | Dashboard analitik tim Data Science. |
 | `VITE_WEBSITE_URL` | `http://localhost:5173` | Website publik (tombol "Lihat website" & tautan produk). |
 
 ## Login
 
-Email + password. Akun demo bila `.env.local` belum diisi: `admin@kenkonveksi.com` / `admin123`.
-Sesi berlaku 8 jam. Setelah 5 kali gagal, login dikunci 60 detik.
+Autentikasi sepenuhnya ditangani backend:
 
-> Backend belum punya endpoint auth, jadi verifikasi masih di browser. Ini cukup untuk demo,
-> tapi **belum aman untuk produksi**. Saat tim menambahkan `POST /auth/login`, cukup ganti
-> fungsi `verify()` di `src/lib/auth.jsx`.
+- `POST /api/v1/auth/login` — verifikasi email/password dan memasang cookie HttpOnly `ken_dashboard_token` (berlaku 7 hari).
+- `GET /api/v1/auth/me` — memeriksa sesi aktif saat halaman dimuat ulang.
+- `POST /api/v1/auth/logout` — menghapus cookie sesi.
+
+Token tidak disimpan di `localStorage`/`sessionStorage`. Pastikan migration Supabase di `backend/db/migrations/` sudah diterapkan, backend dikonfigurasi dengan `DATABASE_URL` dan `AUTH_SECRET`, lalu buat akun admin awal dari `SEED_ADMIN_EMAIL` serta `SEED_ADMIN_PASSWORD` dengan `npm run db:seed-admin` (atau `npm run db:init` yang juga seed katalog).
 
 ## Integrasi backend
 
 | Fitur admin | Endpoint | Perilaku |
 |---|---|---|
 | Status backend | `GET /health` | Indikator di sidebar & dashboard. |
-| Produk | `GET /products` | Katalog resmi, hanya baca (sumber: `backend/src/data/catalog.js`). |
+| Produk | `GET /products` | Katalog live dari tabel Supabase (fallback kanonik `backend/src/data/catalog.js` bila DB kosong/gagal). |
 | Bahan | `GET /fabrics` | Daftar bahan, kecocokan kategori, dan produk yang memakainya. |
 | Catat pesanan | `POST /orders/estimate` | Total, diskon tier, DP 50%, dan lama pengerjaan dari `pricingService`. |
 
@@ -55,7 +54,7 @@ Sesi berlaku 8 jam. Setelah 5 kali gagal, login dikunci 60 detik.
 Backend belum punya endpoint untuk data berikut, jadi untuk sementara disimpan di browser admin:
 
 - **Pesanan**: status, riwayat, total final setelah deal, dan ekspor CSV.
-- **Draft produk**: usulan produk baru dalam format `catalog.js`. Tombol **ikon kode** menyalin objeknya. Tempel ke array `PRODUCTS` di `backend/src/data/catalog.js`, tambahkan `id`, lalu jalankan `npm test`.
+- **Draft produk**: usulan produk baru dalam format `catalog.js`. Tombol **ikon kode** menyalin objeknya untuk bahan seed/fallback; katalog live tetap dikelola di tabel `products` Supabase lewat migration/seed.
 - **Our Work**: foto hasil produksi.
 
 Semua akses data ada di `src/lib/store.js`. Bila backend menambah endpoint, cukup ubah file itu.

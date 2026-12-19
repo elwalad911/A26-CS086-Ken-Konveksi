@@ -1,0 +1,343 @@
+{
+  "info": {
+    "_postman_id": "b1a3c0de-4b1b-4f7a-9f4e-6b7c8d9e0f1a",
+    "name": "Ken Konveksi API",
+    "description": "Koleksi request API Ken Konveksi yang diturunkan dari backend/src/docs/openapi.json.\n\nGunakan environment \"Ken Konveksi Local\" (postman/environments/New Environment.environment.yaml). Isi admin_email dan admin_password, lalu jalankan Auth > Login agar token tersimpan otomatis.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "GET Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": ["{{base_url}}"],
+              "path": ["health"]
+            },
+            "description": "Status server dan konfigurasi layanan."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Health Ready",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health/ready",
+              "host": ["{{base_url}}"],
+              "path": ["health", "ready"]
+            },
+            "description": "Readiness check database (200 siap, 503 jika database gagal)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Products",
+      "item": [
+        {
+          "name": "GET Products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/products",
+              "host": ["{{base_url}}"],
+              "path": ["products"]
+            },
+            "description": "Daftar seluruh produk konveksi."
+          }
+        },
+        {
+          "name": "GET Products by Category",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/products?category=kemeja",
+              "host": ["{{base_url}}"],
+              "path": ["products"],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "kemeja",
+                  "description": "Filter kategori (case-insensitive)."
+                }
+              ]
+            },
+            "description": "Contoh filter kategori produk."
+          }
+        },
+        {
+          "name": "GET Product Detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/products/kemeja-pdl",
+              "host": ["{{base_url}}"],
+              "path": ["products", "kemeja-pdl"]
+            },
+            "description": "Detail produk berdasarkan slug kanonik."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Fabrics",
+      "item": [
+        {
+          "name": "GET Fabrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/fabrics",
+              "host": ["{{base_url}}"],
+              "path": ["fabrics"]
+            },
+            "description": "Daftar bahan kain, kecocokan kategori, dan produk terkait."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Estimate",
+      "item": [
+        {
+          "name": "POST Estimate (dengan color & size_breakdown)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_name\": \"Budi Santoso\",\n  \"organization_name\": \"Komunitas Sepeda Bali\",\n  \"product_slug\": \"kemeja-pdl\",\n  \"fabric_code\": \"american-drill\",\n  \"quantity\": 24,\n  \"color\": \"Navy\",\n  \"size_breakdown\": {\n    \"S\": 2,\n    \"M\": 8,\n    \"L\": 10,\n    \"XL\": 4\n  },\n  \"notes\": \"Bordir logo di dada kiri, warna navy.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/orders/estimate",
+              "host": ["{{base_url}}"],
+              "path": ["orders", "estimate"]
+            },
+            "description": "Simulasi estimasi harga & generator WhatsApp, termasuk pilihan warna dan rincian ukuran."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Chat",
+      "item": [
+        {
+          "name": "POST Chat (JSON)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Rekomendasi bahan untuk kemeja PDL outdoor dan berapa estimasi 24 pcs?\",\n  \"history\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Halo\"\n    },\n    {\n      \"role\": \"assistant\",\n      \"content\": \"Halo! Ada yang bisa saya bantu?\"\n    }\n  ],\n  \"session_id\": \"session-demo-001\",\n  \"orderDraft\": {\n    \"customerName\": \"Budi Santoso\",\n    \"productName\": \"Kemeja PDL / Lapangan\",\n    \"quantity\": 24\n  },\n  \"stream\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/chat",
+              "host": ["{{base_url}}"],
+              "path": ["chat"]
+            },
+            "description": "AI Consultant mode JSON (stream=false). Jika OPENAI_API_KEY kosong, mengembalikan fallback aman 200."
+          }
+        },
+        {
+          "name": "POST Chat (Streaming SSE)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "text/event-stream"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messages\": [\n    {\n      \"id\": \"msg-1\",\n      \"role\": \"user\",\n      \"parts\": [\n        {\n          \"type\": \"text\",\n          \"text\": \"Bahan untuk jaket outdoor?\"\n        }\n      ]\n    }\n  ],\n  \"stream\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/chat",
+              "host": ["{{base_url}}"],
+              "path": ["chat"]
+            },
+            "description": "AI Consultant mode streaming SSE (AI SDK UI Message Stream)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "POST Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Login admin; server memasang cookie HttpOnly ken_dashboard_token dan mengembalikan token di data.token."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "if (body && body.data && body.data.token) {",
+                  "  pm.environment.set('token', body.data.token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Me",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/me",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "me"]
+            },
+            "description": "Profil admin aktif; menerima cookie HttpOnly atau Bearer token."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/logout",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "logout"]
+            },
+            "description": "Logout admin dan menghapus cookie sesi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.environment.set('token', '');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

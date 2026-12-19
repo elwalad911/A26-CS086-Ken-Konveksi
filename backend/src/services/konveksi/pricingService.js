@@ -29,6 +29,14 @@ function formatSizeBreakdown(sizes) {
     .join(', ');
 }
 
+function resolveFabricPriceOverride(override, fabricCode) {
+  if (!override || typeof override !== 'object') return null;
+  const raw = override[fabricCode];
+  if (raw === undefined || raw === null || raw === '') return null;
+  const price = Number(raw);
+  return Number.isFinite(price) && price >= 0 ? price : null;
+}
+
 function calculateQuote(input = {}) {
   const product = getProductById(input.productId);
 
@@ -58,6 +66,7 @@ function calculateQuote(input = {}) {
 
   const fabric = getFabricByCode(selectedFabricId);
   const unitBasePrice =
+    resolveFabricPriceOverride(input.fabricPricesOverride, selectedFabricId) ??
     product.fabricPrices[selectedFabricId] ??
     Object.values(product.fabricPrices)[0] ??
     75000;

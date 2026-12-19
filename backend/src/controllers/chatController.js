@@ -6,6 +6,11 @@ const {
   runAgentChat,
   streamAgentChat
 } = require('../services/ai/agent');
+const {
+  buildGuardrailRejectionMessage,
+  evaluateDeterministicGuardrail
+} = require('../services/ai/guardrails');
+const { getKonveksiConfig } = require('../services/konveksi/catalog');
 const { saveChatHistory } = require('../services/database/chatHistoryRepository');
 
 const FALLBACK_RESPONSE = {
@@ -120,17 +125,42 @@ function createChatHandler(deps = {}) {
       }
     };
 
-    // 2. Pastikan API key tersedia
+    // 2. Normalisasi pesan sebelum pengecekan guardrail/fallback
+    const normalizedMessages = normalizeIncomingMessages(value);
+
+    // 3. Tanpa API key: guardrail deterministik tetap dijalankan sebelum fallback
     if (!checkOpenAI()) {
-      if (shouldStream) {
-        return res.status(500).json({
-          status: 'error',
-          error:
-            'OPENAI_API_KEY belum dikonfigurasi. Salin .env.example ke .env lalu isi OPENAI_API_KEY Anda.',
-          message: 'OPENAI_API_KEY belum dikonfigurasi.'
+      const guardrail = evaluateDeterministicGuardrail({
+        messages: normalizedMessages,
+        orderDraft: value.orderDraft
+      });
+
+      if (guardrail && !guardrail.allowed) {
+        const { brandName } = getKonveksiConfig();
+        const rejectionText = buildGuardrailRejectionMessage(
+          guardrail.category,
+          brandName
+        );
+        await persist(rejectionText, ['guardrail']);
+        return res.status(200).json({
+          status: 'success',
+          is_fallback: false,
+          guardrail_rejected: true,
+          guardrail,
+          data: {
+            reply: rejectionText,
+            suggested_fabrics: [],
+            sources: ['guardrail'],
+            quote: null,
+            order: null,
+            recommendations: null,
+            memory_state: value.memoryState ?? null,
+            tool_calls: []
+          }
         });
       }
 
+      // Fallback aman yang sama untuk mode JSON maupun permintaan stream tanpa API key.
       await persist(
         FALLBACK_RESPONSE.data.reply,
         FALLBACK_RESPONSE.data.sources
@@ -138,9 +168,7 @@ function createChatHandler(deps = {}) {
       return res.status(200).json(FALLBACK_RESPONSE);
     }
 
-    const normalizedMessages = normalizeIncomingMessages(value);
-
-    // 3. Jalankan mode streaming (AI SDK UIMessage SSE) atau JSON
+    // 4. Jalankan mode streaming (AI SDK UIMessage SSE) atau JSON
     if (shouldStream) {
       try {
         await streamAgent({

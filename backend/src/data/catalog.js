@@ -7,8 +7,9 @@
  * - `services/konveksi/catalog` (AI tools, WhatsApp, katalog overview)
  * - `scripts/initDatabase` (seed PostgreSQL)
  *
- * Jangan menambahkan daftar produk/kain/harga di file lain. Jika data berubah,
- * ubah di sini lalu jalankan `npm run db:init` agar mirror PostgreSQL ikut sinkron.
+ * Jangan menambahkan daftar produk/kain/harga di file lain. Modul ini adalah
+ * sumber seed dan fallback kanonik; katalog live dibaca dari tabel Supabase.
+ * Perubahan data live dilakukan lewat migration/seed, bukan auto-DDL.
  */
 
 const PRINT_METHODS = {

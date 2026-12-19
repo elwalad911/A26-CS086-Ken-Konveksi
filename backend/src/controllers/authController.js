@@ -58,4 +58,25 @@ const logout = (req, res) => {
   });
 };
 
-module.exports = { AUTH_COOKIE_NAME, login, logout };
+const me = (req, res) => {
+  if (!req.user) {
+    return res.status(401).json({
+      status: 'error',
+      message: 'Sesi tidak valid atau sudah berakhir.'
+    });
+  }
+
+  return res.status(200).json({
+    status: 'success',
+    data: {
+      user: {
+        id: req.user.id ?? null,
+        email: req.user.email ?? null,
+        name: req.user.name ?? 'Admin',
+        role: req.user.role ?? 'admin'
+      }
+    }
+  });
+};
+
+module.exports = { AUTH_COOKIE_NAME, login, logout, me };

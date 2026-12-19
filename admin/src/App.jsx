@@ -25,19 +25,28 @@ const ROUTES = {
 }
 
 function Router() {
-  const { user } = useAuth()
+  const { user, loading } = useAuth()
   const { path, params } = useRoute()
   const route = ROUTES[path]
 
   useEffect(() => {
+    if (loading) return
     if (!user && path !== '/login') navigate('/login?next=' + encodeURIComponent(path))
     else if (user && path === '/login') navigate(params.get('next') || '/')
     else if (user && !route) navigate('/')
-  }, [user, path]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loading, user, path]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     document.title = `${path === '/login' ? 'Masuk' : route?.title || 'Admin'} — Admin Ken Konveksi`
   }, [path, route])
+
+  if (loading) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-paper font-mono text-[11px] uppercase tracking-[0.12em] text-muted">
+        Memeriksa sesi...
+      </div>
+    )
+  }
 
   if (path === '/login') return user ? null : <LoginPage next={params.get('next') || '/'} />
   if (!user || !route) return null

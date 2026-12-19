@@ -19,6 +19,16 @@ const estimateSchema = Joi.object({
     'number.min': 'Jumlah pesanan minimal 1 pcs',
     'any.required': 'Jumlah pesanan wajib diisi'
   }),
+  color: Joi.string().trim().max(100).allow('', null),
+  size_breakdown: Joi.object({
+    S: Joi.number().integer().min(0).max(50000),
+    M: Joi.number().integer().min(0).max(50000),
+    L: Joi.number().integer().min(0).max(50000),
+    XL: Joi.number().integer().min(0).max(50000),
+    XXL: Joi.number().integer().min(0).max(50000),
+    '3XL': Joi.number().integer().min(0).max(50000),
+    '4XL': Joi.number().integer().min(0).max(50000)
+  }).allow(null),
   notes: Joi.string().trim().max(500).allow('', null).default('Tidak ada catatan tambahan')
 })
   .required()

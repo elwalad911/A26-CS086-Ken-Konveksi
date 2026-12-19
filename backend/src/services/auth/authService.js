@@ -1,6 +1,5 @@
 const crypto = require('crypto');
 const postgres = require('../database/postgres');
-const schema = require('../database/schema');
 
 const fallbackSecret = crypto.randomBytes(32).toString('hex');
 
@@ -80,17 +79,36 @@ async function authenticateUser({ email, password }) {
     );
   }
 
-  await schema.ensureDatabaseSchema();
-  const { rows } = await postgres.query(
-    `SELECT id, email, name, role, password_hash
-     FROM users
-     WHERE LOWER(email) = LOWER($1)
-     LIMIT 1`,
-    [email.trim()]
-  );
+  let rows;
+
+  try {
+    ({ rows } = await postgres.query(
+      `SELECT id, email, name, role, is_active, password_hash
+       FROM public.users
+       WHERE email = lower(btrim($1))
+         AND is_active = true
+       LIMIT 1`,
+      [String(email ?? '')]
+    ));
+  } catch (error) {
+    console.error('[AUTH] Query public.users gagal', {
+      context: 'authService',
+      operation: 'authenticateUser',
+      code: error?.code ?? null,
+      message: error?.message ?? String(error)
+    });
+    throw Object.assign(
+      new Error('Database autentikasi tidak dapat dijangkau'),
+      { statusCode: 503 }
+    );
+  }
 
   const user = rows[0];
-  if (!user || !verifyPassword(password, user.password_hash)) {
+  if (
+    !user ||
+    !user.is_active ||
+    !verifyPassword(password, user.password_hash)
+  ) {
     throw Object.assign(new Error('Email atau kata sandi salah'), {
       statusCode: 401
     });
@@ -103,7 +121,12 @@ async function authenticateUser({ email, password }) {
     role: user.role
   };
   const token = signToken(
-    { sub: String(profile.id), email: profile.email, role: profile.role },
+    {
+      sub: String(profile.id),
+      email: profile.email,
+      name: profile.name,
+      role: profile.role
+    },
     SESSION_TTL_SECONDS
   );
 

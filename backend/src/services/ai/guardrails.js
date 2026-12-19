@@ -117,9 +117,9 @@ function formatOrderContextHint(orderDraft) {
   return `Draft order aktif: ${fields.join(', ') || 'ada'}.`;
 }
 
-// Evaluates whether the latest user message is relevant to Ken Konveksi.
-async function evaluateMessageGuardrail(options) {
-  const { messages, orderDraft, generateTextFn } = options;
+// Pemeriksaan guardrail deterministik (0 token, tanpa LLM).
+// Mengembalikan null bila pesan perlu diklasifikasikan oleh LLM.
+function evaluateDeterministicGuardrail({ messages = [], orderDraft } = {}) {
   const latestUserMessage = [...messages]
     .reverse()
     .find((m) => m.role === 'user');
@@ -180,6 +180,20 @@ async function evaluateMessageGuardrail(options) {
       source: 'deterministic'
     };
   }
+
+  return null;
+}
+
+// Evaluates whether the latest user message is relevant to Ken Konveksi.
+async function evaluateMessageGuardrail(options) {
+  const deterministic = evaluateDeterministicGuardrail(options);
+  if (deterministic) return deterministic;
+
+  const { messages, orderDraft, generateTextFn } = options;
+  const latestUserMessage = [...messages]
+    .reverse()
+    .find((m) => m.role === 'user');
+  const text = extractUIMessageText(latestUserMessage);
 
   // Context-aware relevance classifier
   const recentContext = buildCompactRecentContext(messages);
@@ -268,6 +282,7 @@ function buildGuardrailRejectionMessage(category, brandName) {
 module.exports = {
   GuardrailDecisionSchema,
   extractUIMessageText,
+  evaluateDeterministicGuardrail,
   evaluateMessageGuardrail,
   shouldUseKnowledgeBaseOnFirstStep,
   buildGuardrailRejectionMessage

@@ -13,7 +13,8 @@
     "ingest": "node scripts/ingestKnowledgeBase.js",
     "ingest:dry": "node scripts/ingestKnowledgeBase.js --dry-run",
     "db:init": "node scripts/initDatabase.js",
-    "db:seed-admin": "node scripts/seedAdmin.js"
+    "db:seed-admin": "node scripts/seedAdmin.js",
+    "test:ood": "node scripts/testOod.js"
   },
   "keywords": [],
   "author": "",
