@@ -1,11 +1,11 @@
-import { ArrowLeft, ArrowRight, ImageOff, MessageCircle, Star } from 'lucide-react'
+import { ArrowLeft, ArrowRight, MessageCircle, Star } from 'lucide-react'
 import { SIZES } from '../data'
 import { priceLabel, rupiah } from '../lib/estimate'
 import { useCatalog } from '../context/CatalogContext'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import KenChat from '../components/KenChat'
-import { Container, Eyebrow, Heading, openKen } from '../components/ui'
+import { Container, Eyebrow, Heading, SafeImage, openKen } from '../components/ui'
 
 export default function ProductDetailPage({ productSlug }) {
   const { getProduct, loading } = useCatalog()
@@ -67,20 +67,13 @@ export default function ProductDetailPage({ productSlug }) {
 
           <div className="grid gap-8 lg:grid-cols-[1.15fr_1fr] lg:gap-14">
             <figure className="relative min-h-[420px] overflow-hidden border border-rule bg-surface lg:min-h-[620px]">
-              {product.img ? (
-                <>
-                  <img
-                    src={'/images/' + product.img}
-                    alt={product.name}
-                    className="absolute inset-0 h-full w-full object-cover object-center"
-                  />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/35 via-transparent to-transparent" />
-                </>
-              ) : (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-paper px-8 text-center text-muted" role="img" aria-label={'Foto ' + product.name + ' belum tersedia'}>
-                  <ImageOff size={40} strokeWidth={1.25} />
-                  <span className="font-mono text-[10px] uppercase tracking-wider">Foto produk belum tersedia</span>
-                </div>
+              <SafeImage
+                src={product.img}
+                alt={product.name}
+                className="absolute inset-0 h-full w-full object-cover object-center"
+              />
+              {product.img && (
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/35 via-transparent to-transparent" />
               )}
               <figcaption className={'absolute bottom-0 left-0 right-0 flex items-end justify-between gap-4 px-5 py-4 font-mono text-[10px] uppercase tracking-[0.12em] sm:px-6 ' + (product.img ? 'text-white' : 'text-ink')}>
                 <span>{product.slug} - {product.name}</span>

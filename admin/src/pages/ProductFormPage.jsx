@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Code2, X } from 'lucide-react'
-import { Btn, DropZone, Field, Heading, Notice, PageHeader, useToast } from '../components/ui'
+import { Btn, DropZone, Field, Heading, Notice, PageHeader, SafeImage, useToast } from '../components/ui'
 import { Link, navigate } from '../lib/router'
 import { store } from '../lib/store'
 import { useCatalog } from '../context/CatalogContext'
-import { CATEGORY_LABELS, categoryImage } from '../data/fallbackCatalog'
+import { CATEGORY_LABELS, resolveCategoryImage } from '../data/fallbackCatalog'
 import { fileToDataURL, rupiah, slugify, uid } from '../lib/format'
 import { draftToCatalogEntry, toJsLiteral } from '../lib/catalogExport'
 
@@ -107,7 +107,7 @@ export default function ProductFormPage({ params }) {
 
   const label = CATEGORY_LABELS[f.category] ?? f.category
   const prices = f.compatible_fabrics.map((c) => Number(f.fabric_prices[c] || 0)).filter((n) => n > 0)
-  const previewImg = f.image || import.meta.env.BASE_URL + 'images/' + categoryImage(label)
+  const previewImg = f.image || resolveCategoryImage(label)
   const code = toJsLiteral(draftToCatalogEntry({ ...f, highlights })) + ','
 
   return (
@@ -230,11 +230,11 @@ export default function ProductFormPage({ params }) {
           <Section title="Foto">
             <div className="grid items-start gap-4 sm:grid-cols-[180px_minmax(0,1fr)]">
               <div className="relative aspect-[3/4] overflow-hidden border border-ink bg-rule">
-                <img src={previewImg} alt="" className="h-full w-full object-cover" />
-                <span className="absolute left-2 top-2 bg-surface/90 px-1.5 py-0.5 font-mono text-[9px] uppercase text-muted">{f.image ? 'Foto utama' : 'Gambar kategori'}</span>
+                <SafeImage src={previewImg} alt="" className="h-full w-full object-cover" />
+                <span className="absolute left-2 top-2 bg-surface/90 px-1.5 py-0.5 font-mono text-[9px] uppercase text-muted">{f.image ? 'Foto utama' : previewImg ? 'Gambar kategori' : 'Belum ada foto'}</span>
               </div>
               <div className="grid content-start gap-2.5">
-                <DropZone onFiles={setMain} title="Foto produk utama" hint="Kalau kosong, dipakai gambar kategori" />
+                <DropZone onFiles={setMain} title="Foto produk utama" hint="Kalau kosong, dipakai gambar kategori bila tersedia" />
                 {f.image && <Btn type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => set('image', '')}>Hapus foto utama</Btn>}
               </div>
             </div>
@@ -264,7 +264,7 @@ export default function ProductFormPage({ params }) {
           <div className="card">
             <p className="mono-label border-b border-ink px-4 py-3">Pratinjau di katalog</p>
             <div className="relative aspect-[4/3] overflow-hidden bg-rule">
-              <img src={previewImg} alt="" className="h-full w-full object-cover" />
+              <SafeImage src={previewImg} alt="" className="h-full w-full object-cover" />
               <span className="absolute left-2 top-2 bg-surface/90 px-1.5 py-0.5 font-mono text-[9px] uppercase text-muted">{label}</span>
             </div>
             <div className="grid gap-1 border-t border-ink p-4">

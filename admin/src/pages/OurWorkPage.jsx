@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react'
 import { Eye, EyeOff, Pencil, Trash2 } from 'lucide-react'
-import { Btn, DropZone, Empty, Eyebrow, Field, Heading, IconBtn, PageHeader, useToast } from '../components/ui'
+import { Btn, DropZone, Empty, Eyebrow, Field, Heading, IconBtn, PageHeader, SafeImage, useToast } from '../components/ui'
 import { useCollection, store } from '../lib/store'
-import { CATEGORY_LABELS, categoryImage } from '../data/fallbackCatalog'
+import { CATEGORY_LABELS, resolveCategoryImage } from '../data/fallbackCatalog'
 import { fileToDataURL, fmtDate, uid } from '../lib/format'
 
 const EMPTY = { title: '', category: 'kaos', client: '', qty: '', description: '', image: '', visible: true }
-const imgFor = (w) => w.image || import.meta.env.BASE_URL + 'images/' + categoryImage(CATEGORY_LABELS[w.category])
+const imgFor = (w) => w.image || resolveCategoryImage(CATEGORY_LABELS[w.category] ?? w.category)
 
 export default function OurWorkPage() {
   const works = useCollection('works')
@@ -57,7 +57,7 @@ export default function OurWorkPage() {
               {works.map((w) => (
                 <article key={w.id} className="flex flex-col border border-ink bg-surface">
                   <div className="relative aspect-[3/4] overflow-hidden bg-rule">
-                    <img src={imgFor(w)} alt={w.title} className="h-full w-full object-cover" />
+                    <SafeImage src={imgFor(w)} alt={w.title} className="h-full w-full object-cover" />
                     <span className="absolute left-2 top-2 bg-surface/90 px-1.5 py-0.5 font-mono text-[9px] uppercase text-muted">{CATEGORY_LABELS[w.category]}</span>
                     {!w.visible && <span className="absolute right-2 top-2 bg-ink px-1.5 py-0.5 font-mono text-[9px] uppercase text-surface">Draft</span>}
                   </div>

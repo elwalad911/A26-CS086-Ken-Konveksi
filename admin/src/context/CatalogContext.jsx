@@ -7,7 +7,7 @@ import {
   FALLBACK_FABRICS,
   FALLBACK_PRODUCTS,
   PRINT_METHODS,
-  productImage,
+  resolveProductImage,
 } from '../data/fallbackCatalog'
 
 const CatalogContext = createContext(null)
@@ -35,7 +35,7 @@ function mapProduct(product) {
     estimated_days_max: Number(product.estimated_days_max ?? product.estimatedDaysMax ?? 14),
     highlights: Array.isArray(product.highlights) ? product.highlights : [],
     is_featured: Boolean(product.is_featured),
-    img: import.meta.env.BASE_URL + 'images/' + productImage(product.slug, label),
+    img: resolveProductImage(product),
   }
 }
 

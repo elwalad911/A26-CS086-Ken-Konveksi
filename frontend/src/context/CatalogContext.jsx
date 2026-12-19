@@ -11,11 +11,11 @@ import {
   CATEGORY_LABELS,
   CATEGORY_ORDER,
   CATEGORY_TEXT,
-  categoryImage,
   FALLBACK_FABRICS,
   FALLBACK_PRODUCTS,
   PRINT_METHODS,
-  productImage,
+  resolveCategoryImage,
+  resolveProductImage,
 } from '../data/fallbackCatalog'
 
 const CatalogContext = createContext(null)
@@ -73,7 +73,7 @@ function mapProduct(product, fabricByCode) {
     estimated_days_max: Number(product.estimated_days_max ?? 14),
     highlights: Array.isArray(product.highlights) ? product.highlights : [],
     is_featured: Boolean(product.is_featured),
-    img: productImage(product.slug, categoryLabel),
+    img: resolveProductImage(product),
     source: 'server',
   }
 }
@@ -140,7 +140,7 @@ export function CatalogProvider({ children }) {
         models: counts[label],
         count: counts[label],
         text: CATEGORY_TEXT[label] ?? '',
-        img: categoryImage(label),
+        img: resolveCategoryImage(label),
       }),
     )
 

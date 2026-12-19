@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, ArrowRight, FileText, ImageOff, MessageCircle, MessageSquare, Shirt } from 'lucide-react'
-import { Btn, Doodle } from './ui'
+import { ArrowLeft, ArrowRight, FileText, MessageCircle, MessageSquare, Shirt } from 'lucide-react'
+import { Btn, Doodle, SafeImage } from './ui'
 import { HERO_FEATURES } from '../data'
 import { useCatalog } from '../context/CatalogContext'
 import { priceLabel, waLink } from '../lib/estimate'
@@ -13,6 +13,10 @@ export default function Hero() {
 
   const slides = useMemo(() => {
     const featured = products.filter((product) => product.is_featured)
+    const featuredWithImage = featured.filter((product) => Boolean(product.img))
+    if (featuredWithImage.length) return featuredWithImage.slice(0, 4)
+    const productsWithImage = products.filter((product) => Boolean(product.img))
+    if (productsWithImage.length) return productsWithImage.slice(0, 4)
     return (featured.length ? featured : products).slice(0, 4)
   }, [products])
 
@@ -131,22 +135,13 @@ export default function Hero() {
         </div>
 
         <div className="relative min-h-[420px] bg-night-2" aria-roledescription="carousel" aria-label="Produk unggulan Ken Konveksi">
-          {product?.img ? (
-            <img
-              key={product.slug}
-              src={'/images/' + product.img}
-              alt={product.name}
-              className="absolute inset-0 h-full w-full object-cover transition-opacity duration-500"
-            />
-          ) : product ? (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-paper px-8 text-center text-ink">
-              <ImageOff size={42} strokeWidth={1.25} />
-              <p className="font-serif text-[30px] leading-tight">{product.name}</p>
-              <span className="font-mono text-[9px] uppercase tracking-wider text-muted">Foto produk belum tersedia</span>
-            </div>
-          ) : (
-            <img src="/images/hoodie-hero.jpg" alt="Contoh produk Ken Konveksi" className="absolute inset-0 h-full w-full object-cover transition-opacity duration-500" />
-          )}
+          <SafeImage
+            key={product?.slug || 'ken-hero'}
+            src={product?.img}
+            alt={product?.name || 'Produk Ken Konveksi'}
+            className="absolute inset-0 h-full w-full object-cover transition-opacity duration-500"
+            fallbackClassName="bg-night-2 text-white"
+          />
           {product?.img || !product ? (
           <div className="absolute inset-0 bg-gradient-to-r from-night via-night/50 to-transparent lg:via-night/20" />
           ) : null}

@@ -1,4 +1,5 @@
-import { Shirt } from 'lucide-react'
+import { useState } from 'react'
+import { ImageOff, Shirt } from 'lucide-react'
 
 export const Container = ({ className = '', ...p }) => (
   <div className={`mx-auto w-full max-w-page px-6 lg:px-12 ${className}`} {...p} />
@@ -28,6 +29,45 @@ export const Btn = ({ variant = 'dark', as: Tag = 'button', className = '', chil
     {children}
   </Tag>
 )
+
+export const SafeImage = ({
+  src,
+  alt = '',
+  className = '',
+  fallbackLabel = 'Foto sampel menyusul',
+  fallbackClassName = 'bg-paper text-ink',
+  loading,
+  decoding,
+  ...rest
+}) => {
+  const [failedSrc, setFailedSrc] = useState(null)
+  const isBroken = !src || failedSrc === src
+
+  if (isBroken) {
+    return (
+      <div
+        role="img"
+        aria-label={alt ? `${alt} — ${fallbackLabel}` : fallbackLabel}
+        className={`flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center ${fallbackClassName} ${className}`}
+      >
+        <ImageOff size={26} strokeWidth={1.35} aria-hidden="true" />
+        <span className="text-[11px] font-semibold uppercase tracking-wide">{fallbackLabel}</span>
+      </div>
+    )
+  }
+
+  return (
+    <img
+      {...rest}
+      src={src}
+      alt={alt}
+      loading={loading}
+      decoding={decoding}
+      onError={() => setFailedSrc(src)}
+      className={className}
+    />
+  )
+}
 
 export const Logo = ({ size = 54, className = '' }) => (
   <img src="/logo.svg" alt="KEN" width={size} height={size} className={className} style={{ width: size, height: size }} />

@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Code2, ExternalLink, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
-import { Btn, Empty, IconBtn, Notice, PageHeader, useToast } from '../components/ui'
+import { Btn, Empty, IconBtn, Notice, PageHeader, SafeImage, useToast } from '../components/ui'
 import { Link } from '../lib/router'
 import { useCollection, store } from '../lib/store'
 import { useCatalog } from '../context/CatalogContext'
-import { CATEGORY_LABELS, categoryImage } from '../data/fallbackCatalog'
+import { CATEGORY_LABELS, resolveCategoryImage } from '../data/fallbackCatalog'
 import { CONFIG } from '../lib/config'
 import { rupiah } from '../lib/format'
 import { draftToCatalogEntry, toJsLiteral } from '../lib/catalogExport'
@@ -16,7 +16,7 @@ function ProductCard({ p, badge, children }) {
   return (
     <article className="flex flex-col border border-ink bg-surface">
       <div className="relative aspect-[4/3] overflow-hidden bg-rule">
-        <img src={p.img} alt={p.name} className="h-full w-full object-cover" />
+        <SafeImage src={p.img} alt={p.name} className="h-full w-full object-cover" />
         <span className="absolute left-2 top-2 bg-surface/90 px-1.5 py-0.5 font-mono text-[9px] uppercase text-muted">{p.cat}</span>
         {badge && <span className="absolute right-2 top-2 bg-ink px-1.5 py-0.5 font-mono text-[9px] uppercase text-surface">{badge}</span>}
       </div>
@@ -45,7 +45,7 @@ export default function ProductsPage() {
       ...d,
       cat: label,
       price: prices.length ? [Math.min(...prices), Math.max(...prices)] : null,
-      img: d.image || import.meta.env.BASE_URL + 'images/' + categoryImage(label),
+      img: d.image || resolveCategoryImage(label),
     }
   })
 
