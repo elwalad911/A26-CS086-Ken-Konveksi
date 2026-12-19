@@ -32,11 +32,12 @@ describe('Keamanan CORS', () => {
 
   it('menggabungkan origin kustom dengan localhost tanpa duplikasi', () => {
     const origins = resolveAllowedOrigins(
-      'https://ken.example, https://ken.example, http://localhost:5173'
+      'https://ken.example/, https://ken.example, http://localhost:5173'
     );
 
     expect(origins.filter((origin) => origin === 'https://ken.example')).toHaveLength(1);
     expect(origins).toContain('http://localhost:5173');
+    expect(isOriginAllowed('https://admin-ken-konveksi.netlify.app', origins)).toBe(true);
   });
 });
 

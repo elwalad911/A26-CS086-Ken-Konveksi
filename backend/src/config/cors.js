@@ -6,13 +6,15 @@ const DEFAULT_ORIGINS = [
   'http://localhost:4173',
   'http://127.0.0.1:4173',
   'http://localhost:4174',
-  'http://127.0.0.1:4174'
+  'http://127.0.0.1:4174',
+  'https://ken-konveksi.netlify.app',
+  'https://admin-ken-konveksi.netlify.app'
 ];
 
 function parseOriginList(raw) {
   return String(raw || '')
     .split(',')
-    .map((value) => value.trim())
+    .map((value) => value.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 }
 
