@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Eye, EyeOff, Pencil, Trash2 } from 'lucide-react'
-import { Btn, DropZone, Empty, Eyebrow, Field, Heading, IconBtn, PageHeader, SafeImage, useToast } from '../components/ui'
+import { Btn, DropZone, Empty, Eyebrow, Field, Heading, IconBtn, Notice, PageHeader, SafeImage, useToast } from '../components/ui'
 import { useCollection, store } from '../lib/store'
 import { CATEGORY_LABELS, resolveCategoryImage } from '../data/fallbackCatalog'
 import { fileToDataURL, fmtDate, uid } from '../lib/format'
@@ -46,6 +46,10 @@ export default function OurWorkPage() {
     <>
       <PageHeader title="Our Work" desc="Foto hasil produksi untuk bagian portofolio website. Tersimpan di admin sampai backend menyediakan endpoint portofolio." />
 
+      <Notice className="mb-5">
+        <b className="text-ink">Penyimpanan lokal:</b> project dan foto Our Work tersimpan di localStorage browser admin ini (foto sebagai data URL) sampai backend menyediakan endpoint portofolio.
+      </Notice>
+
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <section>
           <div className="mb-4 flex items-baseline justify-between gap-3">
@@ -58,8 +62,8 @@ export default function OurWorkPage() {
                 <article key={w.id} className="flex flex-col border border-ink bg-surface">
                   <div className="relative aspect-[3/4] overflow-hidden bg-rule">
                     <SafeImage src={imgFor(w)} alt={w.title} className="h-full w-full object-cover" />
-                    <span className="absolute left-2 top-2 bg-surface/90 px-1.5 py-0.5 font-mono text-[9px] uppercase text-muted">{CATEGORY_LABELS[w.category]}</span>
-                    {!w.visible && <span className="absolute right-2 top-2 bg-ink px-1.5 py-0.5 font-mono text-[9px] uppercase text-surface">Draft</span>}
+                    <span className="absolute left-2 top-2 bg-surface/90 px-1.5 py-0.5 font-mono text-[11px] uppercase text-muted">{CATEGORY_LABELS[w.category]}</span>
+                    {!w.visible && <span className="absolute right-2 top-2 bg-ink px-1.5 py-0.5 font-mono text-[11px] uppercase text-surface">Draft</span>}
                   </div>
                   <div className="grid flex-1 content-start gap-1 border-t border-ink p-3">
                     <h3 className="text-[13px] font-bold leading-snug">{w.title}</h3>
@@ -71,7 +75,7 @@ export default function OurWorkPage() {
                       {w.visible ? <Eye size={15} /> : <EyeOff size={15} />}
                     </IconBtn>
                     <IconBtn
-                      className="hover:!bg-bad hover:!text-white"
+                      className="hover:bg-bad! hover:text-white!"
                       aria-label="Hapus"
                       title="Hapus"
                       onClick={() => {

@@ -15,7 +15,7 @@ function StatusSelect({ order, onChange }) {
         value={order.status}
         onChange={(e) => onChange(order.id, e.target.value)}
         aria-label={`Ubah status ${order.id}`}
-        className={`cursor-pointer appearance-none border bg-surface py-1.5 pl-2.5 pr-7 font-mono text-[10px] uppercase tracking-[0.08em] outline-none ${statusClass(order.status)}`}
+        className={`cursor-pointer appearance-none border bg-surface py-1.5 pl-2.5 pr-7 font-mono text-[11px] uppercase tracking-[0.08em] outline-none disabled:cursor-not-allowed disabled:opacity-50 ${statusClass(order.status)}`}
       >
         {STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
       </select>
@@ -42,18 +42,37 @@ function OrderForm({ onClose }) {
   const [loading, setLoading] = useState(false)
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }))
   const product = products.find((p) => p.slug === f.slug)
+  const catalogLoading = status === 'loading'
+  const noProducts = !catalogLoading && products.length === 0
+  const fabrics = product?.compatible_fabrics || []
 
+  // Isi slug & bahan hanya bila kosong/tidak valid; pilihan user yang valid tidak ditimpa.
   useEffect(() => {
-    if (product && !product.compatible_fabrics.includes(f.fabric)) {
-      setF((s) => ({ ...s, fabric: product.compatible_fabrics[0] || '' }))
-    }
-  }, [product?.slug]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (!products.length) return
+    setF((s) => {
+      const selected = products.find((p) => p.slug === s.slug)
+      if (!selected) {
+        const first = products[0]
+        const firstFabrics = first.compatible_fabrics || []
+        const slug = first.slug
+        const fabric = firstFabrics.includes(s.fabric) ? s.fabric : (firstFabrics[0] || '')
+        return slug === s.slug && fabric === s.fabric ? s : { ...s, slug, fabric }
+      }
+      const validFabrics = selected.compatible_fabrics || []
+      if (validFabrics.length && !validFabrics.includes(s.fabric)) {
+        return { ...s, fabric: validFabrics[0] }
+      }
+      if (!validFabrics.length && s.fabric) return { ...s, fabric: '' }
+      return s
+    })
+  }, [products, f.slug, f.fabric])
 
   // Estimasi dari server (pricingService), sama seperti Simulator di website.
   useEffect(() => {
     const qty = Number(f.qty)
     if (!product || !f.fabric || qty < 1) {
       setQuote(null)
+      setLoading(false)
       return undefined
     }
     let cancelled = false
@@ -116,21 +135,31 @@ function OrderForm({ onClose }) {
 
   return (
     <form onSubmit={submit} className="grid gap-4">
-      <p className="text-[13px] text-muted">Untuk pesanan dari WhatsApp atau datang langsung. Harga dihitung oleh server estimasi.</p>
+      <p className="text-[13px] text-muted">Untuk pesanan dari WhatsApp atau datang langsung. Harga dihitung oleh server estimasi; bila backend offline, dipakai hitungan lokal sementara.</p>
+      {catalogLoading && (
+        <Notice>Katalog produk masih dimuat. Tunggu sebentar sebelum memilih produk dan menyimpan pesanan.</Notice>
+      )}
+      {noProducts && (
+        <Notice tone="warn">Belum ada produk di katalog server maupun snapshot offline. Muat ulang halaman atau periksa koneksi backend sebelum mencatat pesanan.</Notice>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Nama pemesan"><input className="field" value={f.customer} onChange={set('customer')} /></Field>
         <Field label="Instansi / komunitas"><input className="field" value={f.organization} onChange={set('organization')} placeholder="Opsional" /></Field>
       </div>
       <Field label="No. WhatsApp"><input className="field" type="tel" placeholder="08xxxxxxxxxx" value={f.phone} onChange={set('phone')} /></Field>
       <Field label="Produk">
-        <select className="field" value={f.slug} onChange={set('slug')}>
+        <select className="field" value={f.slug} onChange={set('slug')} disabled={catalogLoading || !products.length}>
+          {(!f.slug || !products.length) && (
+            <option value="">{catalogLoading ? 'Memuat produk…' : products.length ? 'Pilih produk…' : 'Belum ada produk'}</option>
+          )}
           {products.map((p) => <option key={p.slug} value={p.slug}>{p.name}</option>)}
         </select>
       </Field>
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_8rem]">
         <Field label="Bahan">
-          <select className="field" value={f.fabric} onChange={set('fabric')}>
-            {(product?.compatible_fabrics || []).map((code) => (
+          <select className="field" value={f.fabric} onChange={set('fabric')} disabled={catalogLoading || !product || !fabrics.length}>
+            {!fabrics.length && <option value="">{catalogLoading ? 'Memuat…' : 'Belum ada bahan'}</option>}
+            {fabrics.map((code) => (
               <option key={code} value={code}>{fabricByCode[code]?.name || code}</option>
             ))}
           </select>
@@ -158,7 +187,7 @@ function OrderForm({ onClose }) {
         {status === 'offline' && <p className="mt-2 text-[11px] text-warn">Backend offline: angka ini sementara, cek ulang saat server aktif.</p>}
       </div>
 
-      <Btn type="submit">Simpan pesanan</Btn>
+      <Btn type="submit" disabled={catalogLoading || !products.length || !product || !f.fabric}>Simpan pesanan</Btn>
     </form>
   )
 }
@@ -253,7 +282,7 @@ function OrderDetail({ order, onClose, onStatus }) {
 
 export default function OrdersPage({ params }) {
   const orders = useCollection('orders')
-  const { status: apiStatus } = useCatalog()
+  const { products, status: apiStatus } = useCatalog()
   const toast = useToast()
   const [tab, setTab] = useState(params.get('status') || 'semua')
   const [q, setQ] = useState('')
@@ -299,8 +328,18 @@ export default function OrdersPage({ params }) {
     <>
       <PageHeader title="Pesanan" desc="Pesanan dicatat di admin ini. Estimasi harga memakai endpoint POST /orders/estimate yang sama dengan website.">
         <Btn variant="outline" onClick={exportCsv} disabled={!orders.length}><Download size={14} /> Ekspor CSV</Btn>
-        <Btn onClick={() => setCreating(true)} disabled={apiStatus === 'loading'}><Plus size={14} /> Catat pesanan</Btn>
+        <Btn
+          onClick={() => setCreating(true)}
+          disabled={apiStatus === 'loading' || !products.length}
+          title={apiStatus === 'loading' ? 'Katalog produk masih dimuat' : !products.length ? 'Belum ada produk di katalog' : undefined}
+        >
+          <Plus size={14} /> Catat pesanan
+        </Btn>
       </PageHeader>
+
+      <Notice className="mb-5">
+        <b className="text-ink">Penyimpanan lokal:</b> pesanan di halaman ini tersimpan di localStorage browser admin (belum ada endpoint pesanan di backend). Estimasi harga dihitung server saat terhubung; bila offline dipakai hitungan lokal sementara.
+      </Notice>
 
       <div className="mb-5 flex flex-wrap gap-2" role="tablist">
         {[{ key: 'semua', label: 'Semua' }, ...STATUSES].map((s) => (
@@ -312,7 +351,7 @@ export default function OrdersPage({ params }) {
             className={`inline-flex cursor-pointer items-center gap-2 border border-ink px-4 py-2.5 text-[12px] font-medium transition ${tab === s.key ? 'bg-ink text-surface' : 'bg-surface hover:bg-white'}`}
           >
             {s.label}
-            <span className={`px-1.5 font-mono text-[10px] ${tab === s.key ? 'bg-white/20' : 'bg-rule'}`}>{count(s.key)}</span>
+            <span className={`px-1.5 font-mono text-[11px] ${tab === s.key ? 'bg-white/20' : 'bg-rule'}`}>{count(s.key)}</span>
           </button>
         ))}
       </div>
@@ -362,7 +401,7 @@ export default function OrdersPage({ params }) {
             {rows.map((o) => (
               <div key={o.id} className="grid gap-2.5 p-4">
                 <div className="flex items-start justify-between gap-3">
-                  <div><b className="text-[14px]">{o.customer}</b><div className="font-mono text-[10px] text-muted">{o.id} · {fmtDate(o.createdAt)}</div></div>
+                  <div><b className="text-[14px]">{o.customer}</b><div className="font-mono text-[11px] text-muted">{o.id} · {fmtDate(o.createdAt)}</div></div>
                   <b className="whitespace-nowrap font-mono text-[13px]">{o.total ? rupiah(o.total) : '—'}</b>
                 </div>
                 <div className="text-[13px]">{o.productName} <span className="text-muted">· {o.qty} pcs</span></div>

@@ -6,7 +6,7 @@ import { store } from '../lib/store'
 import { useCatalog } from '../context/CatalogContext'
 import { CATEGORY_LABELS, resolveCategoryImage } from '../data/fallbackCatalog'
 import { fileToDataURL, rupiah, slugify, uid } from '../lib/format'
-import { draftToCatalogEntry, toJsLiteral } from '../lib/catalogExport'
+import { draftToCatalogSnippet } from '../lib/catalogExport'
 
 const EMPTY = {
   name: '',
@@ -40,7 +40,16 @@ export default function ProductFormPage({ params }) {
   const { fabrics, products, printMethods } = useCatalog()
   const id = params.get('id')
   const existing = id ? store.get('drafts', id) : null
-  const [f, setF] = useState(() => (existing ? { ...EMPTY, ...existing } : EMPTY))
+  const [f, setF] = useState(() => {
+    const base = { ...EMPTY, ...(existing || {}) }
+    return {
+      ...base,
+      compatible_fabrics: Array.isArray(base.compatible_fabrics) ? base.compatible_fabrics : [],
+      fabric_prices: base.fabric_prices && typeof base.fabric_prices === 'object' ? base.fabric_prices : {},
+      highlights: Array.isArray(base.highlights) ? base.highlights : [],
+      gallery: Array.isArray(base.gallery) ? base.gallery : [],
+    }
+  })
   const [slugTouched, setSlugTouched] = useState(Boolean(existing))
   const [showCode, setShowCode] = useState(false)
   const set = (k, v) => setF((s) => ({ ...s, [k]: v }))
@@ -108,7 +117,7 @@ export default function ProductFormPage({ params }) {
   const label = CATEGORY_LABELS[f.category] ?? f.category
   const prices = f.compatible_fabrics.map((c) => Number(f.fabric_prices[c] || 0)).filter((n) => n > 0)
   const previewImg = f.image || resolveCategoryImage(label)
-  const code = toJsLiteral(draftToCatalogEntry({ ...f, highlights })) + ','
+  const code = draftToCatalogSnippet({ ...f, highlights })
 
   return (
     <>
@@ -117,6 +126,10 @@ export default function ProductFormPage({ params }) {
         title={existing ? 'Edit draft produk' : 'Tambah produk'}
         desc="Isian mengikuti format katalog backend. Draft tersimpan di admin; setelah dicek Owner, salin kodenya ke backend/src/data/catalog.js."
       />
+
+      <Notice className="mb-5">
+        <b className="text-ink">Penyimpanan lokal:</b> draft dan foto produk tersimpan di localStorage browser admin ini (foto sebagai data URL), belum masuk ke katalog backend maupun website.
+      </Notice>
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <form onSubmit={submit} noValidate className="card grid gap-6 p-6">
@@ -165,7 +178,7 @@ export default function ProductFormPage({ params }) {
                       <input type="checkbox" className="mt-1 size-4 accent-ink" checked={on} onChange={() => toggleFabric(fb.code)} />
                       <span>
                         <b className="text-[13px]">{fb.name}</b>
-                        {fits && <span className="ml-2 bg-ink px-1.5 py-0.5 font-mono text-[9px] uppercase text-surface">cocok</span>}
+                        {fits && <span className="ml-2 bg-ink px-1.5 py-0.5 font-mono text-[11px] uppercase text-surface">cocok</span>}
                         <span className="block text-[11px] text-muted">{fb.thickness}</span>
                       </span>
                     </label>
@@ -231,7 +244,7 @@ export default function ProductFormPage({ params }) {
             <div className="grid items-start gap-4 sm:grid-cols-[180px_minmax(0,1fr)]">
               <div className="relative aspect-[3/4] overflow-hidden border border-ink bg-rule">
                 <SafeImage src={previewImg} alt="" className="h-full w-full object-cover" />
-                <span className="absolute left-2 top-2 bg-surface/90 px-1.5 py-0.5 font-mono text-[9px] uppercase text-muted">{f.image ? 'Foto utama' : previewImg ? 'Gambar kategori' : 'Belum ada foto'}</span>
+                <span className="absolute left-2 top-2 bg-surface/90 px-1.5 py-0.5 font-mono text-[11px] uppercase text-muted">{f.image ? 'Foto utama' : previewImg ? 'Gambar kategori' : 'Belum ada foto'}</span>
               </div>
               <div className="grid content-start gap-2.5">
                 <DropZone onFiles={setMain} title="Foto produk utama" hint="Kalau kosong, dipakai gambar kategori bila tersedia" />
@@ -265,7 +278,7 @@ export default function ProductFormPage({ params }) {
             <p className="mono-label border-b border-ink px-4 py-3">Pratinjau di katalog</p>
             <div className="relative aspect-[4/3] overflow-hidden bg-rule">
               <SafeImage src={previewImg} alt="" className="h-full w-full object-cover" />
-              <span className="absolute left-2 top-2 bg-surface/90 px-1.5 py-0.5 font-mono text-[9px] uppercase text-muted">{label}</span>
+              <span className="absolute left-2 top-2 bg-surface/90 px-1.5 py-0.5 font-mono text-[11px] uppercase text-muted">{label}</span>
             </div>
             <div className="grid gap-1 border-t border-ink p-4">
               <h3 className="text-[14px] font-bold">{f.name.trim() || 'Nama produk'}</h3>
@@ -278,8 +291,8 @@ export default function ProductFormPage({ params }) {
 
           <div className="card">
             <button type="button" onClick={() => setShowCode((v) => !v)} className="flex w-full cursor-pointer items-center gap-2 px-4 py-3 text-left">
-              <Code2 size={15} /> <span className="mono-label !text-ink">Kode untuk catalog.js</span>
-              <span className="ml-auto font-mono text-[10px] text-muted">{showCode ? 'Tutup' : 'Lihat'}</span>
+              <Code2 size={15} /> <span className="mono-label text-ink">Kode untuk catalog.js</span>
+              <span className="ml-auto font-mono text-[11px] text-muted">{showCode ? 'Tutup' : 'Lihat'}</span>
             </button>
             {showCode && (
               <pre className="max-h-80 overflow-auto border-t border-ink bg-night p-4 font-mono text-[11px] leading-relaxed text-rule">{code}</pre>

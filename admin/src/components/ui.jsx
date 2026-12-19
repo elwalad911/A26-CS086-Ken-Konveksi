@@ -15,7 +15,7 @@ const VARIANTS = {
   dark: 'bg-ink text-surface hover:bg-black',
   light: 'bg-surface text-ink hover:bg-white',
   outline: 'border border-ink text-ink hover:bg-ink hover:text-surface',
-  ghost: 'border border-white/50 text-white hover:bg-white hover:text-ink',
+  ghost: 'border border-white/70 text-white hover:bg-white hover:text-ink',
   danger: 'border border-bad text-bad hover:bg-bad hover:text-white',
 }
 
@@ -23,7 +23,7 @@ const VARIANTS = {
 export const Btn = ({ variant = 'dark', as: Tag = 'button', size = 'md', className = '', children, ...p }) => (
   <Tag
     className={`inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap font-semibold uppercase tracking-[0.08em] transition disabled:cursor-not-allowed disabled:opacity-50 ${
-      size === 'sm' ? 'px-3 py-2 text-[10px]' : 'px-5 py-3 text-[11px]'
+      size === 'sm' ? 'px-3 py-2 text-[11px]' : 'px-5 py-3 text-[11px]'
     } ${VARIANTS[variant]} ${className}`}
     {...p}
   >
@@ -138,7 +138,7 @@ const STATUS_STYLE = {
 export const statusClass = (k) => STATUS_STYLE[k] || 'border-ink'
 
 export const StatusPill = ({ status }) => (
-  <span className={`inline-flex items-center gap-1.5 whitespace-nowrap border bg-surface px-2 py-1 font-mono text-[10px] uppercase tracking-[0.08em] ${statusClass(status)}`}>
+  <span className={`inline-flex items-center gap-1.5 whitespace-nowrap border bg-surface px-2 py-1 font-mono text-[11px] uppercase tracking-[0.08em] ${statusClass(status)}`}>
     <span className="size-1.5 bg-current" />
     {statusLabel(status)}
   </span>

@@ -4,7 +4,11 @@ const env = import.meta.env || {}
 // backend melalui cookie HttpOnly (lihat src/lib/auth.jsx).
 export const CONFIG = {
   streamlitUrl: env.VITE_STREAMLIT_URL || 'https://kendashboard.streamlit.app/?embed=true',
-  websiteUrl: (env.VITE_WEBSITE_URL || 'http://localhost:5173').replace(/\/+$/, ''),
+  // Di build production tanpa VITE_WEBSITE_URL, tautan website dikosongkan (non-aktif).
+  websiteUrl: (
+    import.meta.env.VITE_WEBSITE_URL?.trim() ||
+    (import.meta.env.DEV ? 'http://localhost:5173' : '')
+  ).replace(/\/+$/, ''),
   storagePrefix: 'ken_admin_v1_',
 }
 

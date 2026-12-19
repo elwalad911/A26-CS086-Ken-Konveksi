@@ -7,7 +7,7 @@ import { useCatalog } from '../context/CatalogContext'
 import { CATEGORY_LABELS, resolveCategoryImage } from '../data/fallbackCatalog'
 import { CONFIG } from '../lib/config'
 import { rupiah } from '../lib/format'
-import { draftToCatalogEntry, toJsLiteral } from '../lib/catalogExport'
+import { draftToCatalogSnippet } from '../lib/catalogExport'
 
 const priceText = (price) =>
   !price ? 'Hubungi Owner' : price[0] === price[1] ? `${rupiah(price[0])} / pcs` : `${rupiah(price[0])} – ${rupiah(price[1])}`
@@ -17,8 +17,8 @@ function ProductCard({ p, badge, children }) {
     <article className="flex flex-col border border-ink bg-surface">
       <div className="relative aspect-[4/3] overflow-hidden bg-rule">
         <SafeImage src={p.img} alt={p.name} className="h-full w-full object-cover" />
-        <span className="absolute left-2 top-2 bg-surface/90 px-1.5 py-0.5 font-mono text-[9px] uppercase text-muted">{p.cat}</span>
-        {badge && <span className="absolute right-2 top-2 bg-ink px-1.5 py-0.5 font-mono text-[9px] uppercase text-surface">{badge}</span>}
+        <span className="absolute left-2 top-2 bg-surface/90 px-1.5 py-0.5 font-mono text-[11px] uppercase text-muted">{p.cat}</span>
+        {badge && <span className="absolute right-2 top-2 bg-ink px-1.5 py-0.5 font-mono text-[11px] uppercase text-surface">{badge}</span>}
       </div>
       <div className="grid flex-1 content-start gap-1 border-t border-ink p-3">
         <h3 className="text-[13px] font-bold leading-snug">{p.name}</h3>
@@ -39,10 +39,16 @@ export default function ProductsPage() {
   const [q, setQ] = useState('')
 
   const draftCards = drafts.map((d) => {
-    const prices = d.compatible_fabrics.map((c) => Number(d.fabric_prices[c] || 0)).filter((n) => n > 0)
+    const fabrics = Array.isArray(d.compatible_fabrics) ? d.compatible_fabrics : []
+    const fabricPrices = d.fabric_prices && typeof d.fabric_prices === 'object' ? d.fabric_prices : {}
+    const prices = fabrics.map((c) => Number(fabricPrices[c] || 0)).filter((n) => n > 0)
     const label = CATEGORY_LABELS[d.category] ?? d.category
     return {
       ...d,
+      aliases: Array.isArray(d.aliases) ? d.aliases : [],
+      compatible_fabrics: fabrics,
+      fabric_prices: fabricPrices,
+      highlights: Array.isArray(d.highlights) ? d.highlights : [],
       cat: label,
       price: prices.length ? [Math.min(...prices), Math.max(...prices)] : null,
       img: d.image || resolveCategoryImage(label),
@@ -55,7 +61,7 @@ export default function ProductsPage() {
 
   const copyCode = async (d) => {
     try {
-      await navigator.clipboard.writeText(toJsLiteral(draftToCatalogEntry(d)) + ',')
+      await navigator.clipboard.writeText(draftToCatalogSnippet(d))
       toast('Kode katalog disalin')
     } catch {
       toast('Gagal menyalin')
@@ -71,6 +77,10 @@ export default function ProductsPage() {
         <Btn variant="outline" onClick={reload}><RefreshCw size={14} /> Muat ulang</Btn>
         <Btn as={Link} to="/products/new"><Plus size={14} /> Tambah produk</Btn>
       </PageHeader>
+
+      <Notice className="mb-5">
+        <b className="text-ink">Sumber data:</b> katalog server diambil dari backend. Draft produk tersimpan di localStorage browser admin ini dan belum tampil di website sampai kodenya ditempel ke backend.
+      </Notice>
 
       {status === 'offline' && <Notice tone="warn" className="mb-5">Backend offline ({error}). Menampilkan snapshot katalog offline.</Notice>}
 
@@ -108,9 +118,20 @@ export default function ProductsPage() {
           {rows.map((p) =>
             tab === 'server' ? (
               <ProductCard key={p.slug} p={p} badge={p.is_featured ? 'Unggulan' : null}>
-                <Btn as="a" href={`${CONFIG.websiteUrl}/produk/${p.slug}`} target="_blank" rel="noopener" variant="outline" size="sm" className="flex-1">
-                  <ExternalLink size={12} /> Lihat di web
-                </Btn>
+                {CONFIG.websiteUrl ? (
+                  <Btn as="a" href={`${CONFIG.websiteUrl}/produk/${p.slug}`} target="_blank" rel="noopener" variant="outline" size="sm" className="flex-1">
+                    <ExternalLink size={12} /> Lihat di web
+                  </Btn>
+                ) : (
+                  <span
+                    role="link"
+                    aria-disabled="true"
+                    title="Tautan website belum diatur. Isi VITE_WEBSITE_URL saat build admin."
+                    className="inline-flex flex-1 cursor-not-allowed items-center justify-center gap-2 whitespace-nowrap border border-ink px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted opacity-70"
+                  >
+                    <ExternalLink size={12} /> Lihat di web
+                  </span>
+                )}
               </ProductCard>
             ) : (
               <ProductCard key={p.id} p={p} badge="Draft">
@@ -125,7 +146,7 @@ export default function ProductsPage() {
                   }}
                   title="Hapus"
                   aria-label="Hapus draft"
-                  className="hover:!bg-bad hover:!text-white"
+                  className="hover:bg-bad! hover:text-white!"
                 >
                   <Trash2 size={15} />
                 </IconBtn>
