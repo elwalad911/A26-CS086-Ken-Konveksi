@@ -73,7 +73,7 @@ function mapProduct(product, fabricByCode) {
     estimated_days_max: Number(product.estimated_days_max ?? 14),
     highlights: Array.isArray(product.highlights) ? product.highlights : [],
     is_featured: Boolean(product.is_featured),
-    // img: productImage(product.slug, categoryLabel),
+    img: productImage(product.slug, categoryLabel),
     image_url: product.image_url || productImage(product.slug, categoryLabel),
     source: 'server',
   }
