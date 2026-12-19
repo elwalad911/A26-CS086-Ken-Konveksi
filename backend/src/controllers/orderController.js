@@ -1,6 +1,11 @@
 const catalogRepository = require('../services/database/catalogRepository');
+const orderRepository = require('../services/database/orderRepository');
 const { calculateQuote } = require('../services/konveksi/pricingService');
-const { estimateSchema } = require('../validators/requestValidator');
+const {
+  estimateSchema,
+  createOrderNoteSchema,
+  updateOrderNoteSchema
+} = require('../validators/requestValidator');
 
 const formatRupiah = (angka) => {
   return new Intl.NumberFormat('id-ID').format(angka);
@@ -141,4 +146,147 @@ const calculateOrderEstimate = async (req, res, next) => {
   }
 };
 
-module.exports = { calculateOrderEstimate };
+const listOrders = async (req, res, next) => {
+  try {
+    const orders = await orderRepository.listOrders({
+      status: req.query.status,
+      q: req.query.q
+    });
+    return res.status(200).json({
+      status: 'success',
+      data: orders
+    });
+  } catch (err) {
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({
+        status: 'error',
+        message: err.message
+      });
+    }
+    return next(err);
+  }
+};
+
+const getOrder = async (req, res, next) => {
+  try {
+    const order = await orderRepository.getOrderByIdOrCode(req.params.id);
+    if (!order) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'Catatan pesanan tidak ditemukan'
+      });
+    }
+    return res.status(200).json({
+      status: 'success',
+      data: order
+    });
+  } catch (err) {
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({
+        status: 'error',
+        message: err.message
+      });
+    }
+    return next(err);
+  }
+};
+
+const createOrder = async (req, res, next) => {
+  const { error, value } = createOrderNoteSchema.validate(req.body, {
+    abortEarly: false,
+    stripUnknown: true
+  });
+  if (error) {
+    return res.status(400).json({
+      status: 'error',
+      message: 'Validasi input gagal',
+      errors: error.details.map((detail) => detail.message)
+    });
+  }
+
+  try {
+    const order = await orderRepository.createOrder(value);
+    return res.status(201).json({
+      status: 'success',
+      data: order
+    });
+  } catch (err) {
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({
+        status: 'error',
+        message: err.message
+      });
+    }
+    return next(err);
+  }
+};
+
+const updateOrder = async (req, res, next) => {
+  const { error, value } = updateOrderNoteSchema.validate(req.body, {
+    abortEarly: false,
+    stripUnknown: true
+  });
+  if (error) {
+    return res.status(400).json({
+      status: 'error',
+      message: 'Validasi input gagal',
+      errors: error.details.map((detail) => detail.message)
+    });
+  }
+
+  try {
+    const order = await orderRepository.updateOrder(req.params.id, value);
+    if (!order) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'Catatan pesanan tidak ditemukan'
+      });
+    }
+    return res.status(200).json({
+      status: 'success',
+      data: order
+    });
+  } catch (err) {
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({
+        status: 'error',
+        message: err.message
+      });
+    }
+    return next(err);
+  }
+};
+
+const deleteOrder = async (req, res, next) => {
+  try {
+    const deleted = await orderRepository.deleteOrder(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'Catatan pesanan tidak ditemukan'
+      });
+    }
+    return res.status(200).json({
+      status: 'success',
+      message: 'Catatan pesanan berhasil dihapus',
+      data: deleted
+    });
+  } catch (err) {
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({
+        status: 'error',
+        message: err.message
+      });
+    }
+    return next(err);
+  }
+};
+
+module.exports = {
+  calculateOrderEstimate,
+  listOrders,
+  getOrder,
+  createOrder,
+  updateOrder,
+  deleteOrder
+};

@@ -12,6 +12,7 @@ const {
   KONVEKSI_PRODUCTS,
   PRINT_METHODS
 } = require('../konveksi/catalog');
+const catalogRepository = require('../database/catalogRepository');
 const { getVectorStore } = require('../rag');
 const {
   ML_ENVIRONMENTS,
@@ -40,14 +41,93 @@ const sizeBreakdownSchema = Joi.object({
 const optionalString = (description) =>
   Joi.string().allow('').optional().description(description);
 
+function findMatchingProduct(products, query) {
+  const needle = String(query ?? '')
+    .trim()
+    .toLowerCase();
+  if (!needle) return null;
+
+  const exact = products.find((p) => {
+    const candidates = [p.slug, p.name, ...(p.aliases || [])].map((v) =>
+      String(v ?? '').toLowerCase()
+    );
+    return candidates.includes(needle);
+  });
+  if (exact) return exact;
+
+  return (
+    products.find((p) => {
+      const haystacks = [p.slug, p.name, p.category, ...(p.aliases || [])].map(
+        (v) => String(v ?? '').toLowerCase()
+      );
+      return haystacks.some((h) => h.includes(needle) || needle.includes(h));
+    }) || null
+  );
+}
+
+function buildProductDetailPayload(product) {
+  const compatibleFabrics = (product.compatible_fabrics || []).map((code) => {
+    const fabric = KONVEKSI_FABRICS[code];
+    const unitPrice = product.fabric_prices?.[code] ?? null;
+    return {
+      code,
+      name: fabric?.name ?? code,
+      gsm: fabric?.gsm ?? '',
+      thickness: fabric?.thickness ?? '',
+      characteristics: fabric?.characteristics ?? '',
+      bestFor: fabric?.bestFor ?? '',
+      unitPrice,
+      formattedUnitPrice:
+        typeof unitPrice === 'number' && unitPrice > 0
+          ? formatRupiah(unitPrice)
+          : null
+    };
+  });
+
+  const printMethodId = product.default_print_method;
+  const printSpec = printMethodId ? PRINT_METHODS[printMethodId] : null;
+  const minOrder = Number(product.min_order ?? product.moq ?? 12);
+
+  return {
+    id: product.id,
+    slug: product.slug,
+    name: product.name,
+    category: product.category,
+    description: product.description,
+    basePrice: product.base_price,
+    formattedBasePrice:
+      typeof product.base_price === 'number' && product.base_price > 0
+        ? formatRupiah(product.base_price)
+        : null,
+    minOrder,
+    moq: Number(product.moq ?? minOrder),
+    estimatedWorkDays: `${product.estimated_days_min}–${product.estimated_days_max} hari kerja`,
+    supportsLongSleeve: Boolean(product.supports_long_sleeve),
+    longSleeveSurcharge: product.long_sleeve_surcharge ?? 0,
+    supportsZipper: Boolean(product.supports_zipper),
+    defaultPrintMethod: printMethodId
+      ? {
+          id: printMethodId,
+          name: printSpec?.name ?? printMethodId,
+          pricePerUnit: printSpec?.pricePerUnit ?? null
+        }
+      : null,
+    compatibleFabrics,
+    recommendedFabrics: product.recommended_fabrics ?? [],
+    highlights: product.highlights ?? [],
+    aliases: product.aliases ?? []
+  };
+}
+
 function createAiTools(storedOrderDraft, deps = {}) {
   const vectorStoreResolver = deps.getVectorStore || getVectorStore;
   const recommendProductsFn = deps.recommendProducts || recommendProducts;
+  const catalogRepo = deps.catalogRepository || catalogRepository;
 
   return {
     searchKnowledgeBase: tool({
       description:
-        'Cari informasi dari knowledge base konveksi (RAG) tentang katalog produk, bahan kain, spesifikasi sablon/bordir, size chart, harga, dan SOP pemesanan.',
+        'Sumber utama RAG dari Pinecone. Wajib dipanggil terlebih dahulu untuk setiap pertanyaan informasi/konsultasi (MOQ/minimal order, pembelian stok vs custom, bahan kain, sablon/bordir, size chart, diskon, pembayaran, garansi, alur pemesanan, SOP, promo, dan FAQ).',
       inputSchema: joiToAiSchema(
         Joi.object({
           query: Joi.string()
@@ -62,20 +142,76 @@ function createAiTools(storedOrderDraft, deps = {}) {
         })
       ),
       execute: async ({ query, topK = 4 }) => {
-        const store = vectorStoreResolver();
-        const results = await store.search(query, topK);
+        try {
+          const store = vectorStoreResolver();
+          const results = await store.search(query, topK);
+
+          return {
+            query,
+            found: results.length > 0,
+            totalMatches: results.length,
+            matches: results.map((item) => ({
+              documentId: item.chunk.documentId,
+              documentTitle: item.chunk.documentTitle,
+              source: item.chunk.source,
+              chunkIndex: item.chunk.chunkIndex,
+              similarity: Number(item.score.toFixed(4)),
+              excerpt: item.chunk.content
+            }))
+          };
+        } catch (error) {
+          return {
+            query,
+            found: false,
+            totalMatches: 0,
+            matches: [],
+            error: error?.message || 'Gagal mencari di knowledge base.'
+          };
+        }
+      }
+    }),
+
+    getProductDetail: tool({
+      description:
+        'Ambil detail lengkap satu produk spesifik Ken Konveksi (nama, kategori, deskripsi, harga dasar, minimal order/MOQ, bahan kain kompatibel & harganya, metode cetak default, opsi lengan panjang/resleting, estimasi waktu produksi, dan keunggulan). Wajib dipanggil saat pelanggan menanyakan produk spesifik.',
+      inputSchema: joiToAiSchema(
+        Joi.object({
+          productQuery: Joi.string()
+            .trim()
+            .min(1)
+            .required()
+            .description(
+              "Slug, alias, atau nama produk (contoh: 'kaos-oblong', 'polo-shirt', 'kemeja-pdh', 'kemeja-pdl', 'hoodie', 'jaket-varsity', 'jersey-printing', 'almamater-wearpack', 'totebag', atau nama seperti 'Kemeja PDL')."
+            )
+        })
+      ),
+      execute: async ({ productQuery }) => {
+        let product = await catalogRepo.getProductBySlug(productQuery);
+        let allProducts = null;
+
+        if (!product) {
+          allProducts = await catalogRepo.getProducts();
+          product = findMatchingProduct(allProducts, productQuery);
+        }
+
+        if (!product) {
+          const catalogList = allProducts || (await catalogRepo.getProducts());
+          return {
+            found: false,
+            query: productQuery,
+            message: `Produk "${productQuery}" tidak ditemukan di katalog Ken Konveksi.`,
+            availableProducts: catalogList.map((p) => ({
+              slug: p.slug,
+              name: p.name,
+              category: p.category
+            }))
+          };
+        }
 
         return {
-          query,
-          totalMatches: results.length,
-          matches: results.map((item) => ({
-            documentId: item.chunk.documentId,
-            documentTitle: item.chunk.documentTitle,
-            source: item.chunk.source,
-            chunkIndex: item.chunk.chunkIndex,
-            similarity: Number(item.score.toFixed(4)),
-            excerpt: item.chunk.content
-          }))
+          found: true,
+          query: productQuery,
+          product: buildProductDetailPayload(product)
         };
       }
     }),

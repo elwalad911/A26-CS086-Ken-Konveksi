@@ -24,6 +24,9 @@ const {
   getEmbeddingModel
 } = require('../src/services/ai/openai');
 const {
+  buildAgentPrepareStep,
+  buildKonveksiSystemPrompt,
+  extractAgentArtifacts,
   normalizeIncomingMessages,
   runAgentChat,
   streamAgentChat
@@ -284,6 +287,95 @@ describe('AI Tools', () => {
     expect(parsed.relevant).toBe(true);
     expect(parsed.category).toBe('konveksi_inquiry');
   });
+
+  it('fetches product details by slug or name via getProductDetail and reports unavailable products cleanly', async () => {
+    const tools = createAiTools(null, {
+      catalogRepository: {
+        getProductBySlug: async (slug) =>
+          slug === 'kemeja-pdl'
+            ? {
+                id: 4,
+                slug: 'kemeja-pdl',
+                name: 'Kemeja PDL / Lapangan',
+                category: 'kemeja',
+                description: 'Kemeja lapangan kuat.',
+                base_price: 125000,
+                min_order: 12,
+                moq: 12,
+                estimated_days_min: 14,
+                estimated_days_max: 18,
+                supports_long_sleeve: true,
+                long_sleeve_surcharge: 12000,
+                supports_zipper: false,
+                default_print_method: 'bordir-standar',
+                compatible_fabrics: ['ripstop', 'american-drill'],
+                fabric_prices: { ripstop: 135000, 'american-drill': 125000 },
+                recommended_fabrics: ['Ripstop Kotak-Kotak', 'American Drill 1919'],
+                highlights: ['Dua saku dada bertutup'],
+                aliases: ['kemeja-pdl-lapangan']
+              }
+            : null,
+        getProducts: async () => [
+          {
+            id: 4,
+            slug: 'kemeja-pdl',
+            name: 'Kemeja PDL / Lapangan',
+            category: 'kemeja',
+            description: 'Kemeja lapangan kuat.',
+            base_price: 125000,
+            min_order: 12,
+            moq: 12,
+            estimated_days_min: 14,
+            estimated_days_max: 18,
+            supports_long_sleeve: true,
+            long_sleeve_surcharge: 12000,
+            supports_zipper: false,
+            default_print_method: 'bordir-standar',
+            compatible_fabrics: ['ripstop', 'american-drill'],
+            fabric_prices: { ripstop: 135000, 'american-drill': 125000 },
+            recommended_fabrics: ['Ripstop Kotak-Kotak', 'American Drill 1919'],
+            highlights: ['Dua saku dada bertutup'],
+            aliases: ['kemeja-pdl-lapangan']
+          }
+        ]
+      }
+    });
+
+    const bySlug = await tools.getProductDetail.execute({ productQuery: 'kemeja-pdl' });
+    expect(bySlug.found).toBe(true);
+    expect(bySlug.product.slug).toBe('kemeja-pdl');
+    expect(bySlug.product.minOrder).toBe(12);
+    expect(bySlug.product.compatibleFabrics).toHaveLength(2);
+    expect(bySlug.product.compatibleFabrics[0].unitPrice).toBe(135000);
+
+    const byName = await tools.getProductDetail.execute({ productQuery: 'Kemeja PDL' });
+    expect(byName.found).toBe(true);
+    expect(byName.product.slug).toBe('kemeja-pdl');
+
+    const missing = await tools.getProductDetail.execute({ productQuery: 'Sepatu Kulit' });
+    expect(missing.found).toBe(false);
+    expect(missing.availableProducts).toHaveLength(1);
+  });
+
+  it('returns found status and handles RAG errors gracefully in searchKnowledgeBase', async () => {
+    const emptyTools = createAiTools(null, {
+      getVectorStore: () => ({ search: async () => [] })
+    });
+    const emptyRes = await emptyTools.searchKnowledgeBase.execute({ query: 'toko di bali' });
+    expect(emptyRes.found).toBe(false);
+    expect(emptyRes.totalMatches).toBe(0);
+
+    const failingTools = createAiTools(null, {
+      getVectorStore: () => ({
+        search: async () => {
+          throw new Error('Pinecone unavailable');
+        }
+      })
+    });
+    const failRes = await failingTools.searchKnowledgeBase.execute({ query: 'minimal order' });
+    expect(failRes.found).toBe(false);
+    expect(failRes.error).toMatch(/Pinecone unavailable/);
+  });
 });
 
 describe('Agent Runner & Express HTTP Endpoints', () => {
@@ -423,6 +515,68 @@ describe('Agent Runner & Express HTTP Endpoints', () => {
     expect(result.suggestedFabrics).toContain('combed-24s');
     expect(result.quote.totalPrice).toBe(3075000);
     expect(result.memoryState.stats).toBeDefined();
+  });
+
+  it('enforces searchKnowledgeBase on step 0 for questions and extracts getProductDetail artifacts', async () => {
+    const inquiryPrepareStep = buildAgentPrepareStep({
+      messages: [
+        { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Berapa minimal order?' }] }
+      ],
+      guardrail: { allowed: true, category: 'konveksi_inquiry' }
+    });
+    expect(typeof inquiryPrepareStep).toBe('function');
+    expect(inquiryPrepareStep({ stepNumber: 0 })).toEqual({
+      toolChoice: { type: 'tool', toolName: 'searchKnowledgeBase' }
+    });
+    expect(inquiryPrepareStep({ stepNumber: 1 })).toEqual({
+      toolChoice: 'auto'
+    });
+
+    const greetingPrepareStep = buildAgentPrepareStep({
+      messages: [{ id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Halo!' }] }],
+      guardrail: { allowed: true, category: 'greeting_or_closing' }
+    });
+    expect(greetingPrepareStep).toBeUndefined();
+
+    const questionMislabelledPrepareStep = buildAgentPrepareStep({
+      messages: [
+        {
+          id: 'u1',
+          role: 'user',
+          parts: [{ type: 'text', text: 'semua produk minimal order 1pcs?' }]
+        }
+      ],
+      guardrail: { allowed: true, category: 'order_data' }
+    });
+    expect(typeof questionMislabelledPrepareStep).toBe('function');
+    expect(questionMislabelledPrepareStep({ stepNumber: 0 })).toEqual({
+      toolChoice: { type: 'tool', toolName: 'searchKnowledgeBase' }
+    });
+
+    const prompt = buildKonveksiSystemPrompt();
+    expect(prompt).toMatch(/searchKnowledgeBase/);
+    expect(prompt).toMatch(/getProductDetail/);
+    expect(prompt).toMatch(/Dilarang Membuat Jawaban Sendiri/);
+
+    const artifacts = extractAgentArtifacts(
+      [
+        {
+          toolName: 'getProductDetail',
+          output: {
+            found: true,
+            product: {
+              slug: 'kemeja-pdl',
+              compatibleFabrics: [{ code: 'ripstop' }, { code: 'american-drill' }]
+            }
+          }
+        }
+      ],
+      'Detail Kemeja PDL tersedia dengan bahan Ripstop.'
+    );
+    expect(artifacts.sources).toContain('konveksi_product_detail');
+    expect(artifacts.suggestedFabrics).toEqual(
+      expect.arrayContaining(['ripstop', 'american-drill'])
+    );
   });
 
   it('streams data-memory and text chunks in streamAgentChat', async () => {

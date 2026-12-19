@@ -417,7 +417,7 @@ async function prepareSmartMemoryContext(options) {
     toolCalls: [
       {
         type: 'before-last-message',
-        tools: ['searchKnowledgeBase', 'getKonveksiCatalog']
+        tools: ['searchKnowledgeBase', 'getKonveksiCatalog', 'getProductDetail']
       },
       {
         type: 'before-last-3-messages',
