@@ -92,6 +92,14 @@ const PRODUCT_RELATIONS_SELECT = `
   ORDER BY pm.product_id ASC, pm.is_default DESC, m.id ASC
 `;
 
+const PRODUCT_IMAGES_SELECT = `
+  SELECT product_id, image_url, sort_order
+  FROM public.product_images
+  WHERE product_id = ANY($1::bigint[])
+    AND permission_approved = true
+  ORDER BY product_id ASC, sort_order ASC, id ASC
+`;
+
 const FABRIC_SELECT = `
   SELECT id, code, name, category_suitability, thickness, characteristics,
          gsm, best_for
@@ -147,7 +155,7 @@ function fallbackFabricByCode(code) {
   return fabric ? toApiFabric(fabric) : null;
 }
 
-function mapProductRow(row, relations = []) {
+function mapProductRow(row, relations = [], images = []) {
   const compatibleFabrics = [];
   const recommendedFabrics = [];
   const fabricPrices = {};
@@ -163,6 +171,11 @@ function mapProductRow(row, relations = []) {
     }
   }
 
+  const primaryImage = row.image_url ?? images[0]?.image_url ?? '';
+  const gallery = images
+    .filter((img) => Number(img.sort_order) > 0 && img.image_url && img.image_url !== primaryImage)
+    .map((img) => img.image_url);
+
   return {
     id: Number(row.id),
     slug: row.slug,
@@ -171,7 +184,8 @@ function mapProductRow(row, relations = []) {
     description: row.description ?? '',
     base_price: toNumber(row.base_price, 0),
     min_order: toNumber(row.min_order, 12),
-    image_url: row.image_url ?? '',
+    image_url: primaryImage,
+    gallery,
     recommended_fabrics: recommendedFabrics,
     is_featured: Boolean(row.is_featured),
     moq: toNumber(row.min_order, 12),
@@ -219,6 +233,23 @@ async function fetchRelationsByProduct(productIds) {
   return relationsByProduct;
 }
 
+async function fetchImagesByProduct(productIds, queryFn = postgres.query) {
+  if (productIds.length === 0) return new Map();
+
+  const { rows } = await queryFn(PRODUCT_IMAGES_SELECT, [productIds]);
+  const imagesByProduct = new Map();
+
+  for (const row of rows) {
+    const key = String(row.product_id);
+    if (!imagesByProduct.has(key)) {
+      imagesByProduct.set(key, []);
+    }
+    imagesByProduct.get(key).push(row);
+  }
+
+  return imagesByProduct;
+}
+
 async function getProducts(category) {
   if (!postgres.isDatabaseConfigured()) {
     return fallbackProducts(category);
@@ -233,11 +264,17 @@ async function getProducts(category) {
       return fallbackProducts(category);
     }
 
-    const relationsByProduct = await fetchRelationsByProduct(
-      rows.map((row) => row.id)
-    );
+    const productIds = rows.map((row) => row.id);
+    const [relationsByProduct, imagesByProduct] = await Promise.all([
+      fetchRelationsByProduct(productIds),
+      fetchImagesByProduct(productIds).catch(() => new Map())
+    ]);
     const products = rows.map((row) =>
-      mapProductRow(row, relationsByProduct.get(String(row.id)) ?? [])
+      mapProductRow(
+        row,
+        relationsByProduct.get(String(row.id)) ?? [],
+        imagesByProduct.get(String(row.id)) ?? []
+      )
     );
 
     return filterProductsByCategory(products, category);
@@ -267,10 +304,14 @@ async function getProductBySlug(slug) {
     );
 
     if (rows.length > 0) {
-      const relationsByProduct = await fetchRelationsByProduct([rows[0].id]);
+      const [relationsByProduct, imagesByProduct] = await Promise.all([
+        fetchRelationsByProduct([rows[0].id]),
+        fetchImagesByProduct([rows[0].id]).catch(() => new Map())
+      ]);
       return mapProductRow(
         rows[0],
-        relationsByProduct.get(String(rows[0].id)) ?? []
+        relationsByProduct.get(String(rows[0].id)) ?? [],
+        imagesByProduct.get(String(rows[0].id)) ?? []
       );
     }
 
@@ -415,7 +456,10 @@ async function fetchProductByIdWithClient(client, productId) {
   if (rows.length === 0) return null;
 
   const { rows: relRows } = await client.query(PRODUCT_RELATIONS_SELECT, [[productId]]);
-  return mapProductRow(rows[0], relRows);
+  const imagesByProduct = await fetchImagesByProduct([productId], (text, params) =>
+    client.query(text, params)
+  ).catch(() => new Map());
+  return mapProductRow(rows[0], relRows, imagesByProduct.get(String(productId)) ?? []);
 }
 
 async function replaceProductMaterialsAndPrices(client, productId, materials, fabricPrices) {
@@ -460,9 +504,43 @@ async function upsertPrimaryProductImage(client, productId, imageUrl, altText) {
   if (trimmed) {
     await client.query(
       `INSERT INTO public.product_images (product_id, image_url, alt_text, sort_order, permission_approved)
-       VALUES ($1, $2, $3, 0, true)`,
+       VALUES ($1, $2, $3, 0, true)
+       ON CONFLICT (product_id, md5(image_url)) DO UPDATE SET
+         sort_order = 0,
+         alt_text = EXCLUDED.alt_text,
+         permission_approved = true`,
       [productId, trimmed, altText]
     );
+  }
+}
+
+async function replaceGalleryImages(client, productId, galleryUrls, primaryUrl, altText) {
+  await client.query(
+    'DELETE FROM public.product_images WHERE product_id = $1 AND sort_order > 0',
+    [productId]
+  );
+
+  const seen = new Set();
+  if (typeof primaryUrl === 'string' && primaryUrl.trim()) {
+    seen.add(primaryUrl.trim());
+  }
+
+  let order = 1;
+  for (const rawUrl of galleryUrls || []) {
+    const trimmed = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+
+    await client.query(
+      `INSERT INTO public.product_images (product_id, image_url, alt_text, sort_order, permission_approved)
+       VALUES ($1, $2, $3, $4, true)
+       ON CONFLICT (product_id, md5(image_url)) DO UPDATE SET
+         sort_order = EXCLUDED.sort_order,
+         alt_text = EXCLUDED.alt_text,
+         permission_approved = true`,
+      [productId, trimmed, `${altText} (${order})`, order]
+    );
+    order += 1;
   }
 }
 
@@ -519,6 +597,16 @@ async function createProduct(payload) {
 
     if (payload.image_url && String(payload.image_url).trim()) {
       await upsertPrimaryProductImage(client, inserted.id, payload.image_url, payload.name);
+    }
+
+    if (Array.isArray(payload.gallery) && payload.gallery.length > 0) {
+      await replaceGalleryImages(
+        client,
+        inserted.id,
+        payload.gallery,
+        payload.image_url,
+        payload.name
+      );
     }
 
     const created = await fetchProductByIdWithClient(client, inserted.id);
@@ -640,6 +728,24 @@ async function updateProduct(idOrSlug, payload) {
         client,
         existing.id,
         payload.image_url,
+        payload.name ?? existing.name
+      );
+    }
+
+    if (payload.gallery !== undefined) {
+      let currentPrimary = payload.image_url;
+      if (currentPrimary === undefined) {
+        const { rows: primaryRows } = await client.query(
+          'SELECT image_url FROM public.product_images WHERE product_id = $1 AND sort_order = 0 LIMIT 1',
+          [existing.id]
+        );
+        currentPrimary = primaryRows[0]?.image_url ?? '';
+      }
+      await replaceGalleryImages(
+        client,
+        existing.id,
+        payload.gallery,
+        currentPrimary,
         payload.name ?? existing.name
       );
     }

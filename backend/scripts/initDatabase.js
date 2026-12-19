@@ -35,28 +35,47 @@ const REQUIRED_TABLES = [
   'pricing_rules',
   'chat_sessions',
   'chat_messages',
-  'users'
+  'users',
+  'order_notes'
 ];
 
-// Metadata tampilan 3 kategori baru; baris existing id 1-4 tidak disentuh.
-const NEW_CATEGORIES = [
+// Seluruh kategori kanonik agar db:init aman dijalankan setelah migrate fresh.
+const CATEGORIES = [
+  {
+    slug: 'kemeja',
+    name: 'Kemeja',
+    description: 'Produk kemeja PDH/PDL dan seragam kerja custom.',
+    sort_order: 1
+  },
+  {
+    slug: 'jaket',
+    name: 'Jaket',
+    description: 'Produk hoodie, varsity, coach, dan bomber custom.',
+    sort_order: 2
+  },
+  {
+    slug: 'seragam',
+    name: 'Seragam',
+    description: 'Produk jersey olahraga, almamater, dan wearpack custom.',
+    sort_order: 3
+  },
   {
     slug: 'kaos',
     name: 'Kaos',
     description: 'Produk kaos custom.',
-    sort_order: 5
+    sort_order: 4
   },
   {
     slug: 'polo',
     name: 'Polo',
     description: 'Produk polo shirt custom.',
-    sort_order: 6
+    sort_order: 5
   },
   {
     slug: 'totebag',
     name: 'Totebag',
     description: 'Produk totebag custom.',
-    sort_order: 7
+    sort_order: 6
   }
 ];
 
@@ -80,13 +99,13 @@ async function assertRequiredTables(client) {
   if (missing.length > 0) {
     throw new Error(
       `Tabel hasil migration belum ada: ${missing.join(', ')}. ` +
-        'Terapkan migration Supabase "20261218134135_sync_backend_schema_and_users" terlebih dahulu.'
+        'Jalankan "npm run db:migrate" terlebih dahulu.'
     );
   }
 }
 
 async function seedCategories(client) {
-  for (const category of NEW_CATEGORIES) {
+  for (const category of CATEGORIES) {
     await client.query(
       `INSERT INTO public.categories (name, slug, description, sort_order, is_active)
        VALUES ($1, $2, $3, $4, true)
@@ -391,7 +410,8 @@ async function main() {
        (SELECT COUNT(*)::int FROM public.product_images) AS product_images,
        (SELECT COUNT(*)::int FROM public.product_materials) AS product_materials,
        (SELECT COUNT(*)::int FROM public.pricing_rules) AS pricing_rules,
-       (SELECT COUNT(*)::int FROM public.users) AS users`
+       (SELECT COUNT(*)::int FROM public.users) AS users,
+       (SELECT COUNT(*)::int FROM public.order_notes) AS order_notes`
   );
 
   console.log('Selesai. Jumlah data di database:', rows[0]);

@@ -40,6 +40,17 @@ CREATE TABLE IF NOT EXISTS public.order_notes (
 CREATE INDEX IF NOT EXISTS idx_order_notes_status_created
   ON public.order_notes (status, created_at DESC);
 
+CREATE OR REPLACE FUNCTION public.set_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path TO 'public'
+AS $function$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$function$;
+
 DROP TRIGGER IF EXISTS trg_order_notes_updated_at ON public.order_notes;
 CREATE TRIGGER trg_order_notes_updated_at
   BEFORE UPDATE ON public.order_notes

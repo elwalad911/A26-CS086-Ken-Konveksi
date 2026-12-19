@@ -117,3 +117,12 @@ export async function deleteOrder(idOrCode) {
   const { data } = await api.delete(`/orders/${encodeURIComponent(idOrCode)}`)
   return data?.data ?? null
 }
+
+/** POST /uploads/image → { url, public_id, width, height, format } */
+export async function uploadImage(imageDataUrl, folder) {
+  const { data } = await api.post('/uploads/image', {
+    image: imageDataUrl,
+    ...(folder ? { folder } : {}),
+  })
+  return data?.data ?? null
+}

@@ -43,6 +43,7 @@ function mapProduct(product) {
     aliases: Array.isArray(product.aliases) ? product.aliases : [],
     is_featured: Boolean(product.is_featured),
     image_url: rawImageUrl,
+    gallery: Array.isArray(product.gallery) ? product.gallery : [],
     img: resolvedImg,
   }
 }

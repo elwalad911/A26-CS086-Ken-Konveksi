@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Loader2, Trash2 } from 'lucide-react'
-import { Btn, Field, Heading, Notice, PageHeader, useToast } from '../components/ui'
+import { Loader2, Trash2, X } from 'lucide-react'
+import { Btn, DropZone, Field, Heading, Notice, PageHeader, useToast } from '../components/ui'
 import { Link, navigate } from '../lib/router'
-import { createProduct, deleteProduct, fetchProductBySlug, updateProduct } from '../lib/api'
+import { createProduct, deleteProduct, fetchProductBySlug, updateProduct, uploadImage } from '../lib/api'
 import { useCatalog } from '../context/CatalogContext'
 import { CATEGORY_LABELS, categoryImage } from '../data/fallbackCatalog'
-import { rupiah, slugify } from '../lib/format'
+import { fileToDataURL, rupiah, slugify } from '../lib/format'
 
 const EMPTY = {
   name: '',
@@ -24,6 +24,7 @@ const EMPTY = {
   supports_zipper: false,
   is_featured: false,
   image_url: '',
+  gallery: [],
 }
 
 const Section = ({ title, children }) => (
@@ -51,6 +52,7 @@ function toFormState(product) {
     supports_zipper: Boolean(product.supports_zipper),
     is_featured: Boolean(product.is_featured),
     image_url: typeof product.image_url === 'string' ? product.image_url : '',
+    gallery: Array.isArray(product.gallery) ? product.gallery : [],
   }
 }
 
@@ -70,6 +72,8 @@ export default function ProductFormPage({ params }) {
   const [f, setF] = useState(() => (cachedExisting ? toFormState(cachedExisting) : EMPTY))
   const [slugTouched, setSlugTouched] = useState(isEditMode)
   const [saving, setSaving] = useState(false)
+  const [uploadingMain, setUploadingMain] = useState(false)
+  const [uploadingGallery, setUploadingGallery] = useState(false)
   const [formError, setFormError] = useState('')
 
   useEffect(() => {
@@ -131,6 +135,55 @@ export default function ProductFormPage({ params }) {
       }
     })
 
+  const setMain = async (files) => {
+    const file = files?.[0]
+    if (!file) return
+    setFormError('')
+    setUploadingMain(true)
+    try {
+      const dataUrl = await fileToDataURL(file, 1200, 0.85)
+      const uploaded = await uploadImage(dataUrl)
+      if (!uploaded?.url) throw new Error('URL gambar tidak diterima dari server.')
+      set('image_url', uploaded.url)
+      toast('Foto utama berhasil diunggah ke Cloudinary')
+    } catch (err) {
+      const msg = err.message || 'Gagal mengunggah foto utama.'
+      setFormError(msg)
+      toast(msg)
+    } finally {
+      setUploadingMain(false)
+    }
+  }
+
+  const addGallery = async (files) => {
+    const list = [...(files || [])].filter((x) => x.type.startsWith('image/'))
+    if (!list.length) return toast('File harus berupa gambar')
+    const room = 10 - f.gallery.length
+    if (room <= 0) return toast('Maksimal 10 foto galeri')
+    if (list.length > room) toast(`Hanya ${room} foto pertama yang diunggah (maks 10)`)
+
+    setFormError('')
+    setUploadingGallery(true)
+    try {
+      const uploadedUrls = []
+      for (const file of list.slice(0, room)) {
+        const dataUrl = await fileToDataURL(file, 1000, 0.8)
+        const uploaded = await uploadImage(dataUrl)
+        if (uploaded?.url) uploadedUrls.push(uploaded.url)
+      }
+      if (uploadedUrls.length > 0) {
+        setF((s) => ({ ...s, gallery: [...s.gallery, ...uploadedUrls] }))
+        toast(`${uploadedUrls.length} foto berhasil diunggah ke Cloudinary`)
+      }
+    } catch (err) {
+      const msg = err.message || 'Gagal mengunggah foto galeri.'
+      setFormError(msg)
+      toast(msg)
+    } finally {
+      setUploadingGallery(false)
+    }
+  }
+
   const validate = () => {
     const err = []
     if (!f.name.trim()) err.push('nama produk')
@@ -185,6 +238,7 @@ export default function ProductFormPage({ params }) {
       supports_zipper: Boolean(f.supports_zipper),
       is_featured: Boolean(f.is_featured),
       image_url: f.image_url.trim(),
+      gallery: f.gallery.map((u) => String(u).trim()).filter(Boolean),
     }
 
     setSaving(true)
@@ -467,23 +521,81 @@ export default function ProductFormPage({ params }) {
           </Section>
 
           <Section title="Foto produk">
-            <Field
-              label="URL Foto Utama"
-              hint="Bisa berupa URL https://... atau path lokal seperti /images/hoodie.jpg. Kosongkan untuk memakai gambar kategori."
-            >
-              <input
-                type="text"
-                className="field font-mono text-[12px]"
-                placeholder="https://example.com/foto-produk.jpg"
-                value={f.image_url}
-                onChange={(e) => set('image_url', e.target.value)}
-              />
-            </Field>
+            <div className="grid items-start gap-4 sm:grid-cols-[180px_minmax(0,1fr)]">
+              <div className="relative aspect-[3/4] overflow-hidden border border-ink bg-rule">
+                <img src={previewImg} alt="" className="h-full w-full object-cover" />
+                <span className="absolute left-2 top-2 bg-surface/90 px-1.5 py-0.5 font-mono text-[9px] uppercase text-muted">
+                  {f.image_url ? 'Foto utama' : 'Gambar kategori'}
+                </span>
+                {uploadingMain && (
+                  <div className="absolute inset-0 grid place-items-center bg-ink/50 text-surface">
+                    <Loader2 size={20} className="animate-spin" />
+                  </div>
+                )}
+              </div>
+              <div className="grid content-start gap-2.5">
+                <DropZone
+                  onFiles={setMain}
+                  title={uploadingMain ? 'Mengunggah ke Cloudinary…' : 'Foto produk utama'}
+                  hint="JPG/PNG/WebP. Otomatis diunggah ke Cloudinary."
+                />
+                {f.image_url && (
+                  <Btn
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="justify-self-start"
+                    onClick={() => set('image_url', '')}
+                  >
+                    Hapus foto utama
+                  </Btn>
+                )}
+                <Field
+                  label="Atau isi URL foto utama"
+                  hint="Kosongkan untuk memakai gambar kategori"
+                >
+                  <input
+                    type="text"
+                    className="field font-mono text-[12px]"
+                    placeholder="https://res.cloudinary.com/..."
+                    value={f.image_url}
+                    onChange={(e) => set('image_url', e.target.value)}
+                  />
+                </Field>
+              </div>
+            </div>
+
+            <DropZone
+              multiple
+              onFiles={addGallery}
+              title={uploadingGallery ? 'Mengunggah foto galeri…' : 'Foto lainnya / dipakai'}
+              hint={f.gallery.length ? `${f.gallery.length} / 10 foto` : 'Maksimal 10 foto tambahan'}
+            />
+            {f.gallery.length > 0 && (
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-2">
+                {f.gallery.map((g, i) => (
+                  <div key={`${g}-${i}`} className="relative aspect-square overflow-hidden border border-ink bg-rule">
+                    <img src={g} alt={`Foto ${i + 1}`} className="h-full w-full object-cover" />
+                    <button
+                      type="button"
+                      aria-label={`Hapus foto ${i + 1}`}
+                      onClick={() => set('gallery', f.gallery.filter((_, j) => j !== i))}
+                      className="absolute right-1 top-1 grid size-6 cursor-pointer place-items-center bg-ink text-surface"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className="text-[11px] text-muted">
+              Gambar diunggah ke Cloudinary dan URL-nya disimpan otomatis di tabel <code>public.product_images</code>.
+            </p>
           </Section>
 
           <div className="flex flex-wrap justify-end gap-3 border-t border-ink pt-5">
             <Btn as={Link} to="/products" variant="outline">Batal</Btn>
-            <Btn type="submit" disabled={saving || status === 'offline'}>
+            <Btn type="submit" disabled={saving || uploadingMain || uploadingGallery || status === 'offline'}>
               {saving && <Loader2 size={14} className="animate-spin" />}
               {saving ? 'Menyimpan…' : isEditMode ? 'Simpan perubahan' : 'Tambahkan produk'}
             </Btn>
