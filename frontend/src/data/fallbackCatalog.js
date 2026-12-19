@@ -34,24 +34,24 @@ export const CATEGORY_TEXT = {
 }
 
 const CATEGORY_IMAGES = {
-  Kaos: 'shirt-white.jpg',
-  Polo: 'shirt-black.jpg',
+  Kaos: 'kaos.jpg',
+  Polo: 'polo.jpg',
   Kemeja: 'shirt-white.jpg',
   Jaket: 'hoodie.jpg',
-  Seragam: 'windbreaker.jpg',
-  Totebag: 'chinos.jpg',
+  Seragam: 'seragam.jpg',
+  Totebag: 'totebag.jpg',
 }
 
 const PRODUCT_IMAGES = {
-  'kaos-oblong': 'shirt-white.jpg',
-  'polo-shirt': 'shirt-black.jpg',
+  'kaos-oblong': 'kaos.jpg',
+  'polo-shirt': 'polo.jpg',
   'kemeja-pdh': 'shirt-white.jpg',
   'kemeja-pdl': 'shirt-black.jpg',
   hoodie: 'hoodie.jpg',
   'jaket-varsity': 'windbreaker.jpg',
-  'jersey-printing': 'shirt-white.jpg',
-  'almamater-wearpack': 'shirt-black.jpg',
-  totebag: 'chinos.jpg',
+  'jersey-printing': 'seragam.jpg',
+  'almamater-wearpack': 'seragam.jpg',
+  totebag: 'totebag.jpg',
 }
 
 export const productImage = (slug, categoryLabel) =>
