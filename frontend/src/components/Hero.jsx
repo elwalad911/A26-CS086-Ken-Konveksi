@@ -145,12 +145,12 @@ export default function Hero() {
           {product?.img || !product ? (
           <div className="absolute inset-0 bg-gradient-to-r from-night via-night/50 to-transparent lg:via-night/20" />
           ) : null}
-          <div className="absolute bottom-8 left-6 right-6 flex items-end justify-between gap-4">
-            <p className="flex flex-col gap-1 bg-surface px-3 py-2 text-[11px] font-medium text-ink">
+          <div className="absolute bottom-8 left-6 right-6 z-10 flex items-end justify-between gap-3">
+            <p className="flex min-w-0 flex-col gap-1 bg-surface px-3 py-2 text-[11px] font-medium text-ink">
               <span className="font-mono text-[9px] uppercase tracking-wider text-muted">
                 {product?.product_code || product?.slug || 'Ken Konveksi'}
               </span>
-              <span>{product?.name || 'Katalog produk custom'}</span>
+              <span className="truncate">{product?.name || 'Katalog produk custom'}</span>
               {product && <span className="text-[10px] font-normal text-muted">{product.cat} · MOQ {product.min_order} pcs</span>}
             </p>
             {product && (
@@ -169,11 +169,19 @@ export default function Hero() {
         <Doodle dark className="left-[52%] top-10 hidden lg:block" />
       </div>
 
-      <div className="relative z-10 mx-6 -mt-14 grid grid-cols-2 border border-ink bg-surface lg:grid-cols-4">
+      <div className="relative z-10 mt-6 grid grid-cols-2 border border-ink bg-surface lg:grid-cols-4">
         {HERO_FEATURES.map((feature, index) => {
           const Icon = ICONS[feature.icon]
           return (
-            <div key={feature.title} className={'p-6 ' + (index ? 'lg:border-l lg:border-rule' : '') + (index % 2 ? ' border-l border-rule lg:border-l' : '')}>
+            <div
+              key={feature.title}
+              className={
+                'p-6 ' +
+                (index % 2 === 1 ? 'border-l border-rule ' : '') +
+                (index >= 2 ? 'border-t border-rule lg:border-t-0 ' : '') +
+                (index > 0 ? 'lg:border-l lg:border-rule' : '')
+              }
+            >
               <span className="grid h-10 w-10 place-items-center bg-ink text-surface"><Icon size={16} /></span>
               <h3 className="mt-5 text-[13px] font-bold">{feature.title}</h3>
               <p className="mt-1.5 text-[11px] leading-relaxed text-muted">{feature.text}</p>

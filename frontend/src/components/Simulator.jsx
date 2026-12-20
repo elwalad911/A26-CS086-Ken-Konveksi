@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Check, ChevronDown, Copy, Loader2, MessageCircle, Minus, Plus, Upload } from 'lucide-react'
+import { Check, ChevronDown, Copy, Loader2, MessageCircle, Minus, Plus } from 'lucide-react'
 import { Container, Eyebrow, Heading } from './ui'
 import { DEFAULT_QTY, SIZES } from '../data'
 import { useCatalog } from '../context/CatalogContext'
@@ -36,6 +36,22 @@ function Select({ value, onChange, children, ariaLabel }) {
   )
 }
 
+function StepHeader({ step, title, hint }) {
+  return (
+    <div className="flex items-start gap-3 border-b border-rule pb-3">
+      <span className="grid h-7 w-7 shrink-0 place-items-center border border-ink bg-ink font-mono text-[10px] font-semibold text-surface">
+        {step}
+      </span>
+      <div className="min-w-0">
+        <h3 className="text-[13px] font-bold leading-tight">{title}</h3>
+        {hint && (
+          <p className="mt-0.5 text-[11px] leading-relaxed text-muted">{hint}</p>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export default function Simulator({ productSlug, onProduct }) {
   const { products, getProduct } = useCatalog()
   const product = getProduct(productSlug) || products[0] || null
@@ -48,7 +64,6 @@ export default function Simulator({ productSlug, onProduct }) {
   const [colorCount, setColorCount] = useState(1)
   const [useEmbroidery, setUseEmbroidery] = useState(false)
   const [embroideryDesignCount, setEmbroideryDesignCount] = useState(1)
-  const [file, setFile] = useState('')
   const [note, setNote] = useState('')
   const [qty, setQty] = useState(DEFAULT_QTY)
   const [quote, setQuote] = useState(null)
@@ -161,9 +176,7 @@ export default function Simulator({ productSlug, onProduct }) {
     setEmbroideryDesignCount(Math.min(100, Math.max(1, parsed)))
   }
 
-  const notes = [note.trim(), file && `File desain: ${file}`]
-    .filter(Boolean)
-    .join(' ')
+  const notes = note.trim()
 
   // Estimasi selalu dihitung server (pricingService) dengan debounce singkat.
   useEffect(() => {
@@ -277,11 +290,6 @@ export default function Simulator({ productSlug, onProduct }) {
   const fabricName =
     product?.materials.find((material) => material.code === fabricCode)?.name ??
     fabricCode
-  const printName =
-    quote?.printMethodName ??
-    (useEmbroidery
-      ? 'Bordir Komputer (Rp15.000/pcs + file desain)'
-      : 'Polos (Tanpa Bordir)')
   const message = quote?.formatted_message ?? ''
   const whatsappUrl = quote?.whatsapp_url ?? (message ? waLink(message) : undefined)
   const disabled = !quote || moqBlocked || loadingQuote
@@ -354,6 +362,36 @@ export default function Simulator({ productSlug, onProduct }) {
     activeRule?.requires_confirmation ??
     (activeRule?.status_rule ? activeRule.status_rule !== 'terkunci' : false)
 
+  const detailRows = [
+    ['Layanan', quote?.serviceTypeLabel ?? activeRule?.service_type_label ?? serviceLabel(activeService)],
+    [
+      'Penyedia bahan',
+      quote?.materialProviderLabel ??
+        activeRule?.material_provider_label ??
+        providerLabel(materialProvider),
+    ],
+    ['Jumlah warna', `${quote?.colorCount ?? safeColorCount} warna`],
+    quote?.embroidery?.enabled && [
+      'Bordir',
+      `${quote.embroidery.designCount} desain`,
+    ],
+    quote?.embroidery?.enabled && [
+      'Jasa bordir total',
+      rupiah(quote.embroidery.serviceTotal),
+    ],
+    quote?.embroidery?.enabled && [
+      'Biaya file bordir',
+      quote.embroidery.freeFile ? 'Gratis' : rupiah(quote.embroidery.fileTotal),
+    ],
+    quote && ['Harga satuan', unitBaseRange],
+    quote &&
+      quote.discountPercent > 0 && [
+        `Potongan jumlah (${quote.discountPercent}%)`,
+        `- ${rupiah(quote.discountAmount)}`,
+      ],
+    quote && ['Rata-rata / pcs', averageRange],
+  ].filter(Boolean)
+
   return (
     <section id="simulasi" className="scroll-mt-24 py-24">
       <Container>
@@ -369,181 +407,198 @@ export default function Simulator({ productSlug, onProduct }) {
           </p>
         </div>
 
-        <div className="mt-8 grid border border-ink lg:grid-cols-[1fr_460px]">
+        <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-start xl:grid-cols-[minmax(0,1fr)_460px]">
           {/* Form */}
-          <div className="space-y-7 bg-surface p-8">
-            <div className="grid gap-6 sm:grid-cols-2">
-              <label>
-                <Label>Nama pemesan *</Label>
-                <input
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Nama lengkap"
-                  className="mt-2 w-full border-b border-ink bg-transparent py-2 text-[13px] outline-none placeholder:text-subtle"
-                />
-              </label>
-              <label>
-                <Label>Instansi / brand (opsional)</Label>
-                <input
-                  value={organizationName}
-                  onChange={(e) => setOrganizationName(e.target.value)}
-                  placeholder="Nama komunitas / perusahaan"
-                  className="mt-2 w-full border-b border-ink bg-transparent py-2 text-[13px] outline-none placeholder:text-subtle"
-                />
-              </label>
-            </div>
-
-            <div className="grid gap-6 sm:grid-cols-2">
-              <label>
-                <Label>Produk *</Label>
-                <Select value={product.slug} onChange={onProduct} ariaLabel="Pilih produk">
-                  {products.map((item) => (
-                    <option key={item.slug} value={item.slug}>
-                      {item.product_code ? `${item.product_code} · ` : ''}
-                      {item.name}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              <label>
-                <Label>Bahan *</Label>
-                <Select value={fabricCode} onChange={setFabricCode} ariaLabel="Pilih bahan">
-                  {product.materials.map((material) => (
-                    <option key={material.code} value={material.code}>
-                      {material.name}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-            </div>
-            <p className="-mt-3 max-w-[520px] text-[11px] leading-relaxed text-muted">
-              {product.materials.find((material) => material.code === fabricCode)
-                ?.characteristics || product.description}
-            </p>
-
-            <div className="grid gap-6 sm:grid-cols-2">
-              <label>
-                <Label>Jenis layanan *</Label>
-                <Select
-                  value={serviceType}
-                  onChange={changeServiceType}
-                  ariaLabel="Pilih jenis layanan"
-                >
-                  {serviceTypes.map((type) => (
-                    <option key={type} value={type}>
-                      {serviceLabel(type)}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              <label>
-                <Label>Penyedia bahan *</Label>
-                <Select
-                  value={materialProvider}
-                  onChange={setMaterialProvider}
-                  ariaLabel="Pilih penyedia bahan"
-                >
-                  {providerOptions.map((provider) => (
-                    <option key={provider} value={provider}>
-                      {providerLabel(provider)}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-            </div>
-
-            {activeRule && (
-              <div className="-mt-3 border border-rule bg-paper px-4 py-3 text-[11px] leading-relaxed text-ink">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">
-                    {activeRule.component_name || activeRule.rule_code}
-                  </span>
-                  <span className="font-mono text-[10px] font-semibold">
-                    {span(
-                      Number(activeRule.min_unit_price) || 0,
-                      Number(activeRule.max_unit_price) || 0,
-                    )}{' '}
-                    /pcs
-                  </span>
-                </div>
-                <p className="mt-1 text-muted">
-                  MOQ {activeRule.min_quantity} pcs
-                  {activeRule.service_type === 'stok'
-                    ? ' (pembelian stok bebas mulai 1 pcs)'
-                    : ' per warna; ukuran boleh dicampur dalam satu warna.'}
-                </p>
-                {activeRequiresConfirmation && (
-                  <p className="mt-2 border-t border-rule pt-2 text-muted">
-                    <span className="mr-2 inline-flex border border-ink bg-surface px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-wider text-ink">
-                      {activeStatusLabel}
-                    </span>
-                    {activeRule.notes}
-                  </p>
-                )}
-              </div>
-            )}
-
-            <div className="grid gap-6 sm:grid-cols-2">
-              <label>
-                <Label>Jumlah warna *</Label>
-                <input
-                  type="number"
-                  min={1}
-                  max={100}
-                  step={1}
-                  inputMode="numeric"
-                  value={colorCount}
-                  onChange={(e) => updateColorCount(e.target.value)}
-                  onFocus={(e) => e.target.select()}
-                  aria-label="Jumlah warna"
-                  className="mt-2 w-full border-b border-ink bg-transparent py-2 text-[13px] tabular-nums outline-none"
-                />
-                <span className="mt-1 block text-[10px] leading-relaxed text-muted">
-                  {isStock
-                    ? 'Pembelian stok bebas mulai 1 pcs selama stok tersedia.'
-                    : `MOQ ${minPerColor} pcs per warna untuk ${serviceLabel(
-                        activeService,
-                      ).toLowerCase()}.`}
-                </span>
-              </label>
-              <div>
-                <Label>Opsi bordir</Label>
-                <label className="mt-2 flex cursor-pointer items-center gap-2 border-b border-ink py-2 text-[13px]">
+          <div className="min-w-0 space-y-8 border border-ink bg-surface p-4 sm:p-8">
+            {/* Langkah 1 */}
+            <div className="space-y-5">
+              <StepHeader
+                step="1"
+                title="Data Pemesan"
+                hint="Nama dan instansi dipakai pada ringkasan pesan WhatsApp."
+              />
+              <div className="grid gap-6 sm:grid-cols-2">
+                <label>
+                  <Label>Nama pemesan *</Label>
                   <input
-                    type="checkbox"
-                    checked={useEmbroidery}
-                    onChange={(e) => setUseEmbroidery(e.target.checked)}
-                    className="h-4 w-4 cursor-pointer accent-ink"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Nama lengkap"
+                    className="mt-2 w-full border-b border-ink bg-transparent py-2 text-[13px] outline-none placeholder:text-subtle"
                   />
-                  Tambah jasa bordir
                 </label>
-                {useEmbroidery && (
-                  <div className="mt-3 grid gap-2">
-                    <label className="flex items-center justify-between gap-3 text-[11px]">
-                      <span className="text-muted">Jumlah desain bordir</span>
-                      <input
-                        type="number"
-                        min={1}
-                        max={100}
-                        step={1}
-                        inputMode="numeric"
-                        value={embroideryDesignCount}
-                        onChange={(e) =>
-                          updateEmbroideryDesignCount(e.target.value)
-                        }
-                        onFocus={(e) => e.target.select()}
-                        aria-label="Jumlah desain bordir"
-                        className="w-20 border-b border-ink bg-transparent py-1 text-right text-[12px] tabular-nums outline-none"
-                      />
-                    </label>
-                    <p className="text-[10px] leading-relaxed text-muted">
-                      Rp15.000/pcs + Rp35.000/desain untuk 1–100 pcs; biaya file
-                      gratis mulai 101 pcs.
+                <label>
+                  <Label>Instansi / brand (opsional)</Label>
+                  <input
+                    value={organizationName}
+                    onChange={(e) => setOrganizationName(e.target.value)}
+                    placeholder="Nama komunitas / perusahaan"
+                    className="mt-2 w-full border-b border-ink bg-transparent py-2 text-[13px] outline-none placeholder:text-subtle"
+                  />
+                </label>
+              </div>
+            </div>
+
+            {/* Langkah 2 */}
+            <div className="space-y-5">
+              <StepHeader
+                step="2"
+                title="Produk & Opsi"
+                hint="Pilih produk, bahan, layanan, warna, dan opsi bordir."
+              />
+
+              <div className="grid gap-6 sm:grid-cols-2">
+                <label>
+                  <Label>Produk *</Label>
+                  <Select value={product.slug} onChange={onProduct} ariaLabel="Pilih produk">
+                    {products.map((item) => (
+                      <option key={item.slug} value={item.slug}>
+                        {item.product_code ? `${item.product_code} · ` : ''}
+                        {item.name}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+                <label>
+                  <Label>Bahan *</Label>
+                  <Select value={fabricCode} onChange={setFabricCode} ariaLabel="Pilih bahan">
+                    {product.materials.map((material) => (
+                      <option key={material.code} value={material.code}>
+                        {material.name}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              </div>
+              <p className="max-w-[520px] text-[11px] leading-relaxed text-muted">
+                {product.materials.find((material) => material.code === fabricCode)
+                  ?.characteristics || product.description}
+              </p>
+
+              <div className="grid gap-6 sm:grid-cols-2">
+                <label>
+                  <Label>Jenis layanan *</Label>
+                  <Select
+                    value={serviceType}
+                    onChange={changeServiceType}
+                    ariaLabel="Pilih jenis layanan"
+                  >
+                    {serviceTypes.map((type) => (
+                      <option key={type} value={type}>
+                        {serviceLabel(type)}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+                <label>
+                  <Label>Penyedia bahan *</Label>
+                  <Select
+                    value={materialProvider}
+                    onChange={setMaterialProvider}
+                    ariaLabel="Pilih penyedia bahan"
+                  >
+                    {providerOptions.map((provider) => (
+                      <option key={provider} value={provider}>
+                        {providerLabel(provider)}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              </div>
+
+              {activeRule && (
+                <div className="border border-rule bg-paper px-4 py-3 text-[11px] leading-relaxed text-ink">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium">
+                      {activeRule.component_name || activeRule.rule_code}
+                    </span>
+                    <span className="font-mono text-[10px] font-semibold">
+                      {span(
+                        Number(activeRule.min_unit_price) || 0,
+                        Number(activeRule.max_unit_price) || 0,
+                      )}{' '}
+                      /pcs
+                    </span>
+                  </div>
+                  <p className="mt-1 text-muted">
+                    MOQ {activeRule.min_quantity} pcs
+                    {activeRule.service_type === 'stok'
+                      ? ' (pembelian stok bebas mulai 1 pcs)'
+                      : ' per warna; ukuran boleh dicampur dalam satu warna.'}
+                  </p>
+                  {activeRequiresConfirmation && (
+                    <p className="mt-2 border-t border-rule pt-2 text-muted">
+                      <span className="mr-2 inline-flex border border-ink bg-surface px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-wider text-ink">
+                        {activeStatusLabel}
+                      </span>
+                      {activeRule.notes}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="grid gap-5 sm:grid-cols-2">
+                <label className="min-w-0">
+                  <Label>Jumlah warna *</Label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    step={1}
+                    inputMode="numeric"
+                    value={colorCount}
+                    onChange={(e) => updateColorCount(e.target.value)}
+                    onFocus={(e) => e.target.select()}
+                    aria-label="Jumlah warna"
+                    className="mt-2 w-full border-b border-ink bg-transparent py-2 text-[13px] tabular-nums outline-none"
+                  />
+                  <span className="mt-1 block text-[10px] leading-relaxed text-muted">
+                    {isStock
+                      ? 'Pembelian stok bebas mulai 1 pcs selama stok tersedia.'
+                      : `MOQ ${minPerColor} pcs per warna untuk ${serviceLabel(
+                          activeService,
+                        ).toLowerCase()}.`}
+                  </span>
+                </label>
+
+                <div className="min-w-0 border border-ink bg-paper p-4">
+                  <Label>Opsi bordir</Label>
+                  <label className="mt-2 flex cursor-pointer items-center gap-2 text-[13px] font-medium">
+                    <input
+                      type="checkbox"
+                      checked={useEmbroidery}
+                      onChange={(e) => setUseEmbroidery(e.target.checked)}
+                      className="h-4 w-4 shrink-0 cursor-pointer accent-ink"
+                    />
+                    Tambah jasa bordir
+                  </label>
+                  <p className="mt-1.5 text-[10px] leading-relaxed text-muted">
+                    Rp15.000/pcs + Rp35.000/desain untuk 1–100 pcs; biaya file
+                    gratis mulai 101 pcs.
+                  </p>
+                  {useEmbroidery && (
+                    <div className="mt-3 grid gap-2 border-t border-rule pt-3">
+                      <label className="flex items-center justify-between gap-3 text-[11px]">
+                        <span className="text-muted">Jumlah desain bordir</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={100}
+                          step={1}
+                          inputMode="numeric"
+                          value={embroideryDesignCount}
+                          onChange={(e) =>
+                            updateEmbroideryDesignCount(e.target.value)
+                          }
+                          onFocus={(e) => e.target.select()}
+                          aria-label="Jumlah desain bordir"
+                          className="w-20 border-b border-ink bg-transparent py-1 text-right text-[12px] tabular-nums outline-none"
+                        />
+                      </label>
                       {total > 0 && (
-                        <>
-                          {' '}
+                        <p className="text-[10px] leading-relaxed text-muted">
                           Perkiraan tambahan:{' '}
-                          <span className="font-mono text-ink">
+                          <span className="font-mono font-semibold text-ink">
                             {rupiah(embroideryServiceTotal + embroideryFileTotal)}
                           </span>
                           {embroideryFileFree
@@ -551,122 +606,106 @@ export default function Simulator({ productSlug, onProduct }) {
                             : ` (jasa ${rupiah(
                                 embroideryServiceTotal,
                               )} + file ${rupiah(embroideryFileTotal)})`}
-                        </>
+                        </p>
                       )}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="grid gap-6 sm:grid-cols-2">
-              <div>
-                <Label>Metode cetak (dari katalog)</Label>
-                <div className="mt-2 flex items-center justify-between gap-3 border-b border-ink py-2 text-[13px]">
-                  <span className="truncate">{printName}</span>
-                  {loadingQuote && (
-                    <Loader2 size={13} className="animate-spin text-muted" />
+                    </div>
                   )}
                 </div>
               </div>
-              <label className="relative block">
-                <Label>File desain (opsional)</Label>
-                <input
-                  type="file"
-                  accept="image/*,.pdf,.ai,.cdr"
-                  className="absolute inset-0 cursor-pointer opacity-0"
-                  onChange={(e) => setFile(e.target.files[0]?.name || '')}
-                />
-                <div className="mt-2 flex items-center justify-between border-b border-ink py-2 text-[13px]">
-                  <span className={`truncate ${file ? '' : 'text-subtle'}`}>
-                    {file || 'Pilih file...'}
+            </div>
+
+            {/* Langkah 3 */}
+            <div className="space-y-5">
+              <StepHeader
+                step="3"
+                title="Ukuran & Catatan"
+                hint="Isi jumlah per ukuran. Ukuran boleh dicampur dalam satu warna."
+              />
+
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label>Jumlah per ukuran *</Label>
+                  <span className="border border-ink bg-paper px-2 py-0.5 font-mono text-[10px] font-semibold">
+                    Total {total} pcs
                   </span>
-                  <Upload size={13} />
                 </div>
+                <div className="mt-3 grid grid-cols-5 border border-ink">
+                  {SIZES.map((size, index) => (
+                    <div
+                      key={size}
+                      className={`min-w-0 p-2 text-center sm:p-3 ${
+                        index ? 'border-l border-ink' : ''
+                      } ${qty[size] ? 'bg-rule/60' : ''}`}
+                    >
+                      <p className="font-mono text-[9px]">{size}</p>
+                      <div className="mt-2 flex items-center justify-between gap-0.5">
+                        <button
+                          type="button"
+                          aria-label={`Kurangi ${size}`}
+                          onClick={() => bump(size, -1)}
+                          className="shrink-0 cursor-pointer text-muted hover:text-ink"
+                        >
+                          <Minus size={12} />
+                        </button>
+                        <input
+                          type="number"
+                          min={0}
+                          inputMode="numeric"
+                          aria-label={`Jumlah ${size}`}
+                          value={qty[size]}
+                          onChange={(e) => updateQty(size, e.target.value)}
+                          onFocus={(e) => e.target.select()}
+                          className="w-full min-w-0 bg-transparent text-center text-[13px] tabular-nums outline-none [appearance:textfield] sm:text-[15px] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Tambah ${size}`}
+                          onClick={() => bump(size, 1)}
+                          className="shrink-0 cursor-pointer text-muted hover:text-ink"
+                        >
+                          <Plus size={12} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {tooFewTotal && (
+                  <p className="mt-2 text-[11px] font-medium text-ink">
+                    Minimal order {minQuantity} pcs untuk layanan{' '}
+                    {serviceLabel(activeService)} — tambah jumlah untuk melanjutkan.
+                  </p>
+                )}
+                {tooFewPerColor && (
+                  <p className="mt-2 text-[11px] font-medium text-ink">
+                    MOQ {minPerColor} pcs per warna. Saat ini{' '}
+                    {Number.isInteger(pcsPerColor)
+                      ? pcsPerColor
+                      : pcsPerColor.toFixed(2)}{' '}
+                    pcs per warna dari {safeColorCount} warna. Ukuran boleh
+                    dicampur dalam satu warna.
+                  </p>
+                )}
+                {!moqBlocked && total > 0 && !isStock && (
+                  <p className="mt-2 text-[11px] text-muted">
+                    Rata-rata{' '}
+                    {Number.isInteger(pcsPerColor)
+                      ? pcsPerColor
+                      : pcsPerColor.toFixed(2)}{' '}
+                    pcs per warna dari {safeColorCount} warna.
+                  </p>
+                )}
+              </div>
+
+              <label className="block">
+                <Label>Catatan (opsional)</Label>
+                <input
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Bordir nama di dada kanan, dibutuhkan sebelum 20 Des"
+                  className="mt-2 w-full border-b border-ink bg-transparent py-2 text-[13px] outline-none placeholder:text-subtle"
+                />
               </label>
             </div>
-
-            <div>
-              <div className="flex justify-between">
-                <Label>Jumlah per ukuran *</Label>
-                <span className="font-mono text-[10px]">Total {total} pcs</span>
-              </div>
-              <div className="mt-3 grid grid-cols-5 border border-ink">
-                {SIZES.map((size, index) => (
-                  <div
-                    key={size}
-                    className={`p-3 text-center ${
-                      index ? 'border-l border-ink' : ''
-                    } ${qty[size] ? 'bg-rule/60' : ''}`}
-                  >
-                    <p className="font-mono text-[9px]">{size}</p>
-                    <div className="mt-2 flex items-center justify-between">
-                      <button
-                        type="button"
-                        aria-label={`Kurangi ${size}`}
-                        onClick={() => bump(size, -1)}
-                        className="shrink-0 cursor-pointer text-muted hover:text-ink"
-                      >
-                        <Minus size={12} />
-                      </button>
-                      <input
-                        type="number"
-                        min={0}
-                        inputMode="numeric"
-                        aria-label={`Jumlah ${size}`}
-                        value={qty[size]}
-                        onChange={(e) => updateQty(size, e.target.value)}
-                        onFocus={(e) => e.target.select()}
-                        className="w-full min-w-0 bg-transparent text-center text-[15px] tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                      />
-                      <button
-                        type="button"
-                        aria-label={`Tambah ${size}`}
-                        onClick={() => bump(size, 1)}
-                        className="shrink-0 cursor-pointer text-muted hover:text-ink"
-                      >
-                        <Plus size={12} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {tooFewTotal && (
-                <p className="mt-2 text-[11px] font-medium text-ink">
-                  Minimal order {minQuantity} pcs untuk layanan{' '}
-                  {serviceLabel(activeService)} — tambah jumlah untuk melanjutkan.
-                </p>
-              )}
-              {tooFewPerColor && (
-                <p className="mt-2 text-[11px] font-medium text-ink">
-                  MOQ {minPerColor} pcs per warna. Saat ini{' '}
-                  {Number.isInteger(pcsPerColor)
-                    ? pcsPerColor
-                    : pcsPerColor.toFixed(2)}{' '}
-                  pcs per warna dari {safeColorCount} warna. Ukuran boleh
-                  dicampur dalam satu warna.
-                </p>
-              )}
-              {!moqBlocked && total > 0 && !isStock && (
-                <p className="mt-2 text-[11px] text-muted">
-                  Rata-rata{' '}
-                  {Number.isInteger(pcsPerColor)
-                    ? pcsPerColor
-                    : pcsPerColor.toFixed(2)}{' '}
-                  pcs per warna dari {safeColorCount} warna.
-                </p>
-              )}
-            </div>
-
-            <label className="block">
-              <Label>Catatan (opsional)</Label>
-              <input
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Bordir nama di dada kanan, dibutuhkan sebelum 20 Des"
-                className="mt-2 w-full border-b border-ink bg-transparent py-2 text-[13px] outline-none placeholder:text-subtle"
-              />
-            </label>
 
             {quoteError && (
               <p className="border border-ink bg-paper px-3 py-2 text-[11px] leading-relaxed text-ink">
@@ -676,73 +715,47 @@ export default function Simulator({ productSlug, onProduct }) {
           </div>
 
           {/* Ringkasan */}
-          <aside className="bg-night p-8 text-white">
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-white/70">
-              Ringkasan estimasi
-            </p>
-            <dl className="mt-5 space-y-3 text-[11px]">
-              {[
-                [`${product.name} x ${total} pcs`, fabricName],
-                ['Kode produk', product.product_code || product.slug],
-                [
-                  'Layanan',
-                  quote?.serviceTypeLabel ??
-                    activeRule?.service_type_label ??
-                    serviceLabel(activeService),
-                ],
-                [
-                  'Penyedia bahan',
-                  quote?.materialProviderLabel ??
-                    activeRule?.material_provider_label ??
-                    providerLabel(materialProvider),
-                ],
-                [
-                  'Jumlah warna',
-                  `${quote?.colorCount ?? safeColorCount} warna`,
-                ],
-                [
-                  'Bordir',
-                  quote?.embroidery?.enabled
-                    ? `${quote.embroidery.designCount} desain`
-                    : 'Tanpa bordir',
-                ],
-                quote?.embroidery?.enabled && [
-                  'Jasa bordir total',
-                  rupiah(quote.embroidery.serviceTotal),
-                ],
-                quote?.embroidery?.enabled && [
-                  'Biaya file bordir',
-                  quote.embroidery.freeFile
-                    ? 'Gratis'
-                    : rupiah(quote.embroidery.fileTotal),
-                ],
-                quote && ['Harga satuan', unitBaseRange],
-                quote &&
-                  quote.discountPercent > 0 && [
-                    `Potongan jumlah (${quote.discountPercent}%)`,
-                    `- ${rupiah(quote.discountAmount)}`,
-                  ],
-                quote && ['Rata-rata / pcs', averageRange],
-              ]
-                .filter(Boolean)
-                .map(([key, value]) => (
-                  <div key={key} className="flex justify-between gap-4">
-                    <dt className="text-white/70">{key}</dt>
-                    <dd className="text-right font-mono">{value}</dd>
-                  </div>
-                ))}
+          <aside className="min-w-0 border border-ink bg-night p-5 text-white sm:p-6 lg:sticky lg:top-24">
+            <div className="flex items-center justify-between gap-3">
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-white/70">
+                Ringkasan estimasi
+              </p>
+              {loadingQuote && (
+                <Loader2 size={13} className="animate-spin text-white/70" />
+              )}
+            </div>
+
+            <div className="mt-4 border-b border-white/15 pb-4">
+              <p className="text-[13px] font-semibold leading-snug">
+                {product.name} x {total} pcs
+              </p>
+              <p className="mt-1 text-[11px] text-white/70">
+                {fabricName} · {product.product_code || product.slug}
+              </p>
+            </div>
+
+            <dl className="mt-4 space-y-2 text-[11px]">
+              {detailRows.map(([key, value]) => (
+                <div key={key} className="flex justify-between gap-4">
+                  <dt className="text-white/70">{key}</dt>
+                  <dd className="text-right font-mono">{value}</dd>
+                </div>
+              ))}
             </dl>
-            <hr className="my-5 border-white/15" />
-            <p className="text-[11px] text-white/70">Estimasi total</p>
-            {quote ? (
-              <p className="mt-2 font-serif text-[28px] leading-[1.1] sm:text-[32px]">
-                {totalRange}
-              </p>
-            ) : (
-              <p className="mt-2 font-serif text-[32px] leading-tight">
-                {loadingQuote ? 'Menghitung...' : 'Hubungi Owner'}
-              </p>
-            )}
+
+            <div className="mt-5 border-t border-white/15 pt-4">
+              <p className="text-[11px] text-white/70">Estimasi total</p>
+              {quote ? (
+                <p className="mt-1.5 break-words font-serif text-[28px] leading-[1.08] sm:text-[32px]">
+                  {totalRange}
+                </p>
+              ) : (
+                <p className="mt-1.5 font-serif text-[28px] leading-tight sm:text-[32px]">
+                  {loadingQuote ? 'Menghitung...' : 'Hubungi Owner'}
+                </p>
+              )}
+            </div>
+
             {quote && (
               <div className="mt-4 space-y-2 border-t border-white/15 pt-4 text-[11px]">
                 <div className="flex justify-between gap-4">
@@ -760,15 +773,17 @@ export default function Simulator({ productSlug, onProduct }) {
                   </span>
                 </div>
                 {quote.pricingStatusLabel && (
-                  <div className="mt-3 border border-white/25 p-3">
-                    <p className="font-mono text-[9px] uppercase tracking-wider text-white/75">
-                      Status harga
-                    </p>
-                    <p className="mt-1 font-semibold text-white">
-                      {quote.pricingStatusLabel}
-                    </p>
+                  <div className="mt-3 border border-white/25 px-3 py-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-[9px] uppercase tracking-wider text-white/75">
+                        Status harga
+                      </span>
+                      <span className="border border-white/40 px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider text-white">
+                        {quote.pricingStatusLabel}
+                      </span>
+                    </div>
                     {quote.requiresConfirmation && quote.pricingNote && (
-                      <p className="mt-1 text-[10px] leading-relaxed text-white/80">
+                      <p className="mt-1.5 text-[10px] leading-relaxed text-white/80">
                         {quote.pricingNote}
                       </p>
                     )}
@@ -778,18 +793,19 @@ export default function Simulator({ productSlug, onProduct }) {
             )}
 
             {quote?.warnings?.length > 0 && (
-              <ul className="mt-4 space-y-2 border border-white/25 p-3 text-[10px] leading-relaxed text-white/80">
+              <ul className="mt-4 space-y-1.5 border border-white/25 px-3 py-2.5 text-[10px] leading-relaxed text-white/80">
                 {quote.warnings.map((warning) => (
                   <li key={warning}>{warning}</li>
                 ))}
               </ul>
             )}
 
-            <p className="mt-5 border border-white/25 p-3 text-[10px] leading-relaxed text-white/75">
+            <p className="mt-4 border border-white/25 px-3 py-2.5 text-[10px] leading-relaxed text-white/75">
               {quote?.online === false
                 ? 'Mode offline: estimasi lokal dataset DS sementara. Harga final, DP, dan ongkir dikonfirmasi Owner.'
                 : 'Estimasi dihitung server dari katalog dataset DS. Harga final, DP, dan ongkir dikonfirmasi Owner.'}
             </p>
+
             <a
               href={disabled ? undefined : whatsappUrl}
               target="_blank"
@@ -803,6 +819,10 @@ export default function Simulator({ productSlug, onProduct }) {
             >
               <MessageCircle size={14} /> Kirim ke WhatsApp
             </a>
+            <p className="mt-2 text-[10px] leading-relaxed text-white/75">
+              Punya referensi desain? Kirim gambarnya langsung di chat WhatsApp
+              setelah terbuka.
+            </p>
             <button
               onClick={copy}
               disabled={!message}
