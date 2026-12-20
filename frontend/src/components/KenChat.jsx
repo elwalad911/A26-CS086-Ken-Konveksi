@@ -74,7 +74,6 @@ export default function KenChat() {
           from: 'ken',
           text: reply,
           badge,
-          sources: response?.data?.sources ?? [],
         },
       ])
     } catch (error) {
@@ -145,9 +144,6 @@ export default function KenChat() {
                 </p>
                 {message.badge && (
                   <p className="mt-1 border border-ink px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-muted">{message.badge}</p>
-                )}
-                {message.sources?.length > 0 && !message.badge && (
-                  <p className="mt-1 font-mono text-[8px] text-subtle">{message.sources.length} sumber katalog</p>
                 )}
               </div>
             ))}

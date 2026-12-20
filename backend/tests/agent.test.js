@@ -27,9 +27,11 @@ const {
   buildAgentPrepareStep,
   buildKonveksiSystemPrompt,
   extractAgentArtifacts,
+  findMentionedProduct,
   normalizeIncomingMessages,
   runAgentChat,
-  streamAgentChat
+  streamAgentChat,
+  stripInternalSourcesFromReply
 } = require('../src/services/ai/agent');
 
 function startTestServer(expressApp = app) {
@@ -347,6 +349,56 @@ describe('AI Tools', () => {
     expect(missing.availableProducts).toHaveLength(1);
   });
 
+  it('matches custom products by name or slug with hyphen/space normalization and returns actual MOQ', async () => {
+    const customProduct = {
+      id: 99,
+      slug: 'produk-test',
+      name: 'Produk test',
+      category: 'kaos',
+      description: 'Produk uji coba.',
+      base_price: 50000,
+      min_order: 40,
+      moq: 40,
+      estimated_days_min: 7,
+      estimated_days_max: 14,
+      supports_long_sleeve: false,
+      long_sleeve_surcharge: 0,
+      supports_zipper: false,
+      default_print_method: 'polos',
+      compatible_fabrics: ['combed-30s'],
+      fabric_prices: { 'combed-30s': 50000 },
+      recommended_fabrics: ['Cotton Combed 30s'],
+      highlights: [],
+      aliases: []
+    };
+    const tools = createAiTools(null, {
+      catalogRepository: {
+        getProductBySlug: async (slug) =>
+          slug === 'produk-test' ? customProduct : null,
+        getProducts: async () => [
+          {
+            id: 1,
+            slug: 'kaos-oblong',
+            name: 'Kaos Oblong',
+            category: '',
+            aliases: []
+          },
+          customProduct
+        ]
+      }
+    });
+
+    const byName = await tools.getProductDetail.execute({ productQuery: 'produk test' });
+    expect(byName.found).toBe(true);
+    expect(byName.product.slug).toBe('produk-test');
+    expect(byName.product.minOrder).toBe(40);
+    expect(byName.product.moq).toBe(40);
+
+    const bySlug = await tools.getProductDetail.execute({ productQuery: 'produk-test' });
+    expect(bySlug.found).toBe(true);
+    expect(bySlug.product.minOrder).toBe(40);
+  });
+
   it('returns found status and handles RAG errors gracefully in searchKnowledgeBase', async () => {
     const emptyTools = createAiTools(null, {
       getVectorStore: () => ({ search: async () => [] })
@@ -547,6 +599,41 @@ describe('Agent Runner & Express HTTP Endpoints', () => {
     expect(prompt).toMatch(/searchKnowledgeBase/);
     expect(prompt).toMatch(/getProductDetail/);
     expect(prompt).toMatch(/Dilarang Membuat Jawaban Sendiri/);
+    expect(prompt).toMatch(/Jangan Tampilkan Sumber Internal/);
+    expect(prompt).not.toMatch(/Sebutkan sumber dokumen/);
+
+    const catalogProducts = [
+      { slug: 'kemeja', name: 'Kemeja', aliases: [] },
+      { slug: 'kemeja-pdl', name: 'Kemeja PDL', aliases: ['kemeja-pdl-lapangan'] },
+      { slug: 'produk-test', name: 'Produk test', aliases: [], min_order: 40 }
+    ];
+    expect(
+      findMentionedProduct('berapa minimal order untuk produk test?', catalogProducts)?.slug
+    ).toBe('produk-test');
+    expect(
+      findMentionedProduct('berapa harga kemeja pdl?', catalogProducts)?.slug
+    ).toBe('kemeja-pdl');
+    expect(
+      findMentionedProduct('semua produk minimal order 1pcs?', catalogProducts)
+    ).toBeNull();
+
+    const productPrepareStep = buildAgentPrepareStep({
+      messages: [
+        {
+          id: 'u1',
+          role: 'user',
+          parts: [{ type: 'text', text: 'berapa minimal order untuk produk test?' }]
+        }
+      ],
+      guardrail: { allowed: true, category: 'konveksi_inquiry' },
+      products: catalogProducts
+    });
+    expect(productPrepareStep({ stepNumber: 0 })).toEqual({
+      toolChoice: { type: 'tool', toolName: 'getProductDetail' }
+    });
+    expect(productPrepareStep({ stepNumber: 1 })).toEqual({
+      toolChoice: 'auto'
+    });
 
     const artifacts = extractAgentArtifacts(
       [
@@ -567,6 +654,94 @@ describe('Agent Runner & Express HTTP Endpoints', () => {
     expect(artifacts.suggestedFabrics).toEqual(
       expect.arrayContaining(['twill', 'american-drill'])
     );
+  });
+
+  it('strips internal source citations from replies and routes specific products to getProductDetail in runAgentChat', async () => {
+    const rawReply = [
+      'Minimal order (MOQ) untuk **Produk test** adalah **40 pcs**.',
+      '',
+      'Sumber: [FAQ Pemesanan, Kain Sendiri, dan Model Produk KenKonveksi](kb://ken-konveksi/faq-pemesanan-layanan).'
+    ].join('\n');
+    expect(stripInternalSourcesFromReply(rawReply)).toBe(
+      'Minimal order (MOQ) untuk **Produk test** adalah **40 pcs**.'
+    );
+
+    expect(
+      stripInternalSourcesFromReply(
+        'Untuk info lebih lanjut silakan hubungi WhatsApp. Sumber: [FAQ](kb://ken-konveksi/faq).'
+      )
+    ).toBe('Untuk info lebih lanjut silakan hubungi WhatsApp.');
+
+    expect(
+      stripInternalSourcesFromReply('Bahan ini berasal dari sumber terpercaya.')
+    ).toBe('Bahan ini berasal dari sumber terpercaya.');
+
+    let capturedPrepareStep = null;
+    const result = await runAgentChat({
+      messages: [
+        {
+          id: 'u1',
+          role: 'user',
+          parts: [{ type: 'text', text: 'berapa minimal order untuk produk test?' }]
+        }
+      ],
+      deps: {
+        catalogRepository: {
+          getProducts: async () => [
+            {
+              id: 99,
+              slug: 'produk-test',
+              name: 'Produk test',
+              category: 'kaos',
+              min_order: 40,
+              moq: 40,
+              aliases: []
+            }
+          ]
+        },
+        generateText: async (options) => {
+          capturedPrepareStep = options.prepareStep;
+          return {
+            output: {
+              relevant: true,
+              category: 'konveksi_inquiry',
+              reason: 'Menanyakan MOQ produk.'
+            },
+            text: rawReply,
+            steps: [
+              {
+                toolResults: [
+                  {
+                    toolCallId: 'tc1',
+                    toolName: 'getProductDetail',
+                    input: { productQuery: 'produk test' },
+                    output: {
+                      found: true,
+                      product: {
+                        slug: 'produk-test',
+                        name: 'Produk test',
+                        minOrder: 40,
+                        moq: 40
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          };
+        }
+      }
+    });
+
+    expect(typeof capturedPrepareStep).toBe('function');
+    expect(capturedPrepareStep({ stepNumber: 0 })).toEqual({
+      toolChoice: { type: 'tool', toolName: 'getProductDetail' }
+    });
+    expect(result.reply).toBe(
+      'Minimal order (MOQ) untuk **Produk test** adalah **40 pcs**.'
+    );
+    expect(result.reply).not.toMatch(/Sumber:|kb:\/\//i);
+    expect(result.sources).toContain('konveksi_product_detail');
   });
 
   it('streams data-memory and text chunks in streamAgentChat', async () => {

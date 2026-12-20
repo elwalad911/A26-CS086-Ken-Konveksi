@@ -1,18 +1,12 @@
 ---
 id: kb-sop-pemesanan-moq-lead-time
-title: SOP Pemesanan, MOQ, Lead Time, dan Harga Indikatif
+title: SOP Pemesanan, Lead Time, dan Harga Indikatif
 source: kb://ken-konveksi/sop-pemesanan
 category: sop
 tags: sop, moq, lead time, dp, whatsapp, harga indikatif, diskon
 ---
 
-# SOP Pemesanan, MOQ, Lead Time, dan Harga Indikatif
-
-## Minimum Order Quantity (MOQ)
-
-- **MOQ bervariasi per produk:** umumnya **12 pcs per desain**, Jas Almamater/Wearpack **20 pcs**, dan Totebag **24 pcs**.
-- Pesanan di bawah MOQ tetap dapat dilayani, tetapi **tanpa diskon volume** dan dapat dikenakan biaya setup sablon/pola sesuai konfirmasi Owner.
-- Ukuran dan warna boleh dicampur dalam satu desain selama masih dalam satu spesifikasi produksi.
+# SOP PemesananLead Time, dan Harga Indikatif
 
 ## Diskon kuantitas dan estimasi lead time
 

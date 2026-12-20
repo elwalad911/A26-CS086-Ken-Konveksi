@@ -3,14 +3,14 @@ id: kb-faq-pemesanan-layanan
 title: FAQ Pemesanan, Kain Sendiri, dan Model Produk KenKonveksi
 source: kb://ken-konveksi/faq-pemesanan-layanan
 category: faq
-tags: faq, moq, minimum pesanan, stok, satuan, waktu produksi, kain sendiri, celana, boardshort, short pants, bordir
+tags: faq, moq, minimum pesanan (Order), stok, satuan, waktu produksi, kain sendiri, celana, boardshort, short pants, bordir
 ---
 
 # FAQ Pemesanan, Kain Sendiri, dan Model Produk KenKonveksi
 
 ## Pemesanan custom dan pembelian stok
 
-**Berapa minimum pesanan custom?** Minimum 12 pcs per warna. Ukuran boleh dicampur dalam satu warna.
+**Berapa minimum pesanan (Order) custom?** Minimum 12 pcs per warna. Ukuran boleh dicampur dalam satu warna.
 
 **Bisa membeli produk yang sudah tersedia?** Bisa. Jumlah pembelian mengikuti stok yang tersedia.
 
