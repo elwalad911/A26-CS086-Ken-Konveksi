@@ -126,3 +126,38 @@ export async function uploadImage(imageDataUrl, folder) {
   })
   return data?.data ?? null
 }
+
+/** GET /admin/portfolio → item tayang + draft (butuh sesi admin) */
+export async function fetchAdminPortfolio(category) {
+  const { data } = await api.get('/admin/portfolio', {
+    params: category && category !== 'Semua' ? { category } : undefined,
+  })
+  return Array.isArray(data?.data) ? data.data : []
+}
+
+export async function createPortfolioItem(payload) {
+  const { data } = await api.post('/admin/portfolio', payload)
+  return data?.data ?? null
+}
+
+export async function updatePortfolioItem(id, payload) {
+  const { data } = await api.put(`/admin/portfolio/${encodeURIComponent(id)}`, payload)
+  return data?.data ?? null
+}
+
+export async function deletePortfolioItem(id) {
+  const { data } = await api.delete(`/admin/portfolio/${encodeURIComponent(id)}`)
+  return data?.data ?? null
+}
+
+/** POST /admin/portfolio/upload → kirim binary File ke Supabase Storage ({ image_url, path }) */
+export async function uploadPortfolioImage(file) {
+  if (!file || !file.type) throw new Error('File foto portofolio tidak valid.')
+  const { data } = await api.post('/admin/portfolio/upload', file, {
+    headers: { 'Content-Type': file.type },
+    // withCredentials: true setara credentials: 'include' agar cookie sesi admin ikut terkirim.
+    withCredentials: true,
+    timeout: 60000,
+  })
+  return data?.data ?? null
+}

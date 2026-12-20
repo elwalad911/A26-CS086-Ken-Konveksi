@@ -29,7 +29,7 @@ export default function AnalyticsPage() {
       </PageHeader>
 
       <Notice className="mb-5">
-        <b className="text-ink">Sumber data:</b> angka di dashboard Streamlit berasal dari dataset analitik tim Data Science. Pesanan, draft produk, dan Our Work yang tersimpan di localStorage browser admin ini tidak masuk ke dashboard Streamlit.
+        <b className="text-ink">Sumber data:</b> angka di dashboard Streamlit berasal dari dataset analitik tim Data Science. Pesanan, draft produk, dan Portofolio yang tersimpan di browser admin ini tidak masuk ke dashboard Streamlit.
       </Notice>
 
       <div className="card relative overflow-hidden bg-white">

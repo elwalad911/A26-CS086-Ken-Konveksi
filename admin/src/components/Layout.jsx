@@ -26,7 +26,8 @@ const NAV = [
   { to: '/products', icon: Package, label: 'Produk' },
   { to: '/products/new', icon: PackagePlus, label: 'Tambah Produk' },
   { to: '/fabrics', icon: Layers, label: 'Bahan' },
-  { to: '/our-work', icon: Images, label: 'Our Work' },
+  { sep: 'Portofolio' },
+  { to: '/portfolio', icon: Images, label: 'Portofolio' },
   { sep: 'Analitik' },
   { to: '/analytics', icon: ChartLine, label: 'Analisis Usaha' },
 ]

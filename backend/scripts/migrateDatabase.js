@@ -20,6 +20,7 @@ const postgres = require('../src/services/database/postgres');
 const MIGRATIONS_DIR = path.join(__dirname, '..', 'db', 'migrations');
 
 const APP_TABLES = [
+  'portfolio_items',
   'order_notes',
   'chat_messages',
   'chat_sessions',

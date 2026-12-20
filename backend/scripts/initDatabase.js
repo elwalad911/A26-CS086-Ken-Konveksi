@@ -424,6 +424,15 @@ async function upsertProductPricingRule(client, rule) {
 }
 
 async function seedPricingRules(client) {
+  // Nonaktifkan aturan lama non-DS/template yang masih aktif agar tidak
+  // bentrok dengan aturan DS yang akan di-upsert.
+  await client.query(
+    `UPDATE public.pricing_rules
+        SET is_active = false, updated_at = now()
+      WHERE is_active = true
+        AND (rule_code IS NULL OR rule_code NOT LIKE 'RL%')`
+  );
+
   for (const rule of PRICING_RULES) {
     if (!rule.product_code) {
       await upsertGlobalPricingRule(client, rule);

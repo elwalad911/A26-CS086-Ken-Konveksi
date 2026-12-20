@@ -21,6 +21,14 @@ const { handleChat } = require('../controllers/chatController');
 const { getHealth, getReadiness } = require('../controllers/healthController');
 const { login, logout, me } = require('../controllers/authController');
 const { uploadImage } = require('../controllers/uploadController');
+const {
+  listPublicPortfolio,
+  listAdminPortfolio,
+  createPortfolioItem,
+  updatePortfolioItem,
+  deletePortfolioItem,
+  uploadPortfolioImage
+} = require('../controllers/portfolioController');
 const { authMiddleware } = require('../middlewares/authMiddleware');
 const { chatLimiter } = require('../middleware/rateLimit');
 
@@ -43,6 +51,22 @@ router.get('/fabrics', getFabrics);
 
 // Upload Gambar Produk ke Cloudinary (Admin)
 router.post('/uploads/image', authMiddleware, uploadImage);
+
+// Portofolio (publik baca item tayang; CRUD & upload khusus admin)
+router.get('/portfolio', listPublicPortfolio);
+router.get('/admin/portfolio', authMiddleware, listAdminPortfolio);
+router.post('/admin/portfolio', authMiddleware, createPortfolioItem);
+router.post(
+  '/admin/portfolio/upload',
+  authMiddleware,
+  express.raw({
+    type: ['image/jpeg', 'image/png', 'image/webp'],
+    limit: '5mb'
+  }),
+  uploadPortfolioImage
+);
+router.put('/admin/portfolio/:id', authMiddleware, updatePortfolioItem);
+router.delete('/admin/portfolio/:id', authMiddleware, deletePortfolioItem);
 
 // Kalkulator Estimasi & Generator WA
 router.post('/orders/estimate', calculateOrderEstimate);

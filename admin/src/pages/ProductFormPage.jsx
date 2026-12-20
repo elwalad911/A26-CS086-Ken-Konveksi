@@ -11,11 +11,11 @@ import { draftToCatalogSnippet } from '../lib/catalogExport'
 const EMPTY = {
   name: '',
   slug: '',
-  category: 'kaos',
+  category: 'celana',
   description: '',
   compatible_fabrics: [],
   fabric_prices: {},
-  default_print_method: 'sablon-dtf',
+  default_print_method: 'polos',
   min_order: 12,
   estimated_days_min: 7,
   estimated_days_max: 14,

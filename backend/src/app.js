@@ -80,8 +80,14 @@ app.use((req, res) => {
 
 // Global Error Handler
 app.use((err, req, res, next) => {
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({
+      status: 'error',
+      message: 'Ukuran gambar melebihi batas 5 MB'
+    });
+  }
   console.error('[Server Error]:', err.stack);
-  res.status(500).json({
+  return res.status(500).json({
     status: 'error',
     message: 'Terjadi kesalahan internal pada server'
   });

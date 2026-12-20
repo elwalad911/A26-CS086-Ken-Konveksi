@@ -10,7 +10,7 @@ import OrdersPage from './pages/OrdersPage'
 import ProductsPage from './pages/ProductsPage'
 import ProductFormPage from './pages/ProductFormPage'
 import FabricsPage from './pages/FabricsPage'
-import OurWorkPage from './pages/OurWorkPage'
+import PortfolioPage from './pages/PortfolioPage'
 import AnalyticsPage from './pages/AnalyticsPage'
 
 const ROUTES = {
@@ -20,8 +20,13 @@ const ROUTES = {
   '/products/new': { page: ProductFormPage, title: 'Tambah Produk' },
   '/products/edit': { page: ProductFormPage, title: 'Edit Produk' },
   '/fabrics': { page: FabricsPage, title: 'Bahan' },
-  '/our-work': { page: OurWorkPage, title: 'Our Work' },
+  '/portfolio': { page: PortfolioPage, title: 'Portofolio' },
   '/analytics': { page: AnalyticsPage, title: 'Analisis Usaha' },
+}
+
+// Rute lama diarahkan ke nama baru agar bookmark admin tetap berfungsi.
+const LEGACY_REDIRECTS = {
+  '/our-work': '/portfolio',
 }
 
 function Router() {
@@ -31,6 +36,10 @@ function Router() {
 
   useEffect(() => {
     if (loading) return
+    if (user && LEGACY_REDIRECTS[path]) {
+      navigate(LEGACY_REDIRECTS[path])
+      return
+    }
     if (!user && path !== '/login') navigate('/login?next=' + encodeURIComponent(path))
     else if (user && path === '/login') navigate(params.get('next') || '/')
     else if (user && !route) navigate('/')

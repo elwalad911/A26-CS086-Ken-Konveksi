@@ -158,7 +158,7 @@ export default function DashboardPage() {
           />
         </div>
         <p className="border-t border-rule px-5 py-3 text-[12px] text-muted">
-          Catatan: dashboard Streamlit memakai dataset analitik tersendiri, terpisah dari data pesanan, draft, atau Our Work yang tersimpan di browser admin ini. Embed bisa digulir langsung; jika terasa sempit atau lambat dimuat, gunakan tombol "Buka layar penuh".
+          Catatan: dashboard Streamlit memakai dataset analitik tersendiri, terpisah dari data pesanan, draft, atau Portofolio yang tersimpan di database backend. Embed bisa digulir langsung; jika terasa sempit atau lambat dimuat, gunakan tombol "Buka layar penuh".
         </p>
       </section>
     </>

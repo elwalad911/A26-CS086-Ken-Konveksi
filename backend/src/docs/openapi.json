@@ -42,6 +42,571 @@
     }
   ],
   "paths": {
+    "/api/v1/portfolio": {
+      "get": {
+        "tags": [
+          "Portofolio"
+        ],
+        "summary": "Daftar portofolio publik",
+        "description": "Mengembalikan item portofolio yang berstatus tayang (`is_published = true`), diurutkan `sort_order ASC, created_at DESC`. Mendukung filter `?category=` (case-insensitive).",
+        "operationId": "getPublicPortfolio",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "description": "Filter kategori portofolio (mis. Celana, Jaket, Kemeja).",
+            "schema": {
+              "type": "string",
+              "example": "Kemeja"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar portofolio publik.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "example": 1
+                          },
+                          "title": {
+                            "type": "string",
+                            "example": "Kemeja PDH Komunitas"
+                          },
+                          "slug": {
+                            "type": "string",
+                            "example": "kemeja-pdh-komunitas"
+                          },
+                          "category": {
+                            "type": "string",
+                            "example": "Kemeja"
+                          },
+                          "client_name": {
+                            "type": "string",
+                            "example": "Komunitas Sepeda Bali"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "quantity_pcs": {
+                            "type": "integer",
+                            "nullable": true,
+                            "example": 60
+                          },
+                          "material_name": {
+                            "type": "string",
+                            "example": "American drill"
+                          },
+                          "image_url": {
+                            "type": "string",
+                            "example": "https://example.supabase.co/storage/v1/object/public/portfolio-images/portfolio/contoh.jpg"
+                          },
+                          "is_published": {
+                            "type": "boolean",
+                            "example": true
+                          },
+                          "sort_order": {
+                            "type": "integer",
+                            "example": 0
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "status": "success",
+                  "data": [
+                    {
+                      "id": 1,
+                      "title": "Kemeja PDH Komunitas",
+                      "slug": "kemeja-pdh-komunitas",
+                      "category": "Kemeja",
+                      "client_name": "Komunitas Sepeda Bali",
+                      "description": "Produksi kemeja PDH bahan American drill dengan bordir logo dada kiri.",
+                      "quantity_pcs": 60,
+                      "material_name": "American drill",
+                      "image_url": "https://example.supabase.co/storage/v1/object/public/portfolio-images/portfolio/contoh.jpg",
+                      "is_published": true,
+                      "sort_order": 0,
+                      "created_at": "2026-12-20T00:00:00.000Z",
+                      "updated_at": "2026-12-20T00:00:00.000Z"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/portfolio": {
+      "get": {
+        "tags": [
+          "Portofolio"
+        ],
+        "summary": "Daftar seluruh portofolio (admin)",
+        "description": "Mengembalikan item portofolio tayang dan draft. Wajib autentikasi admin.",
+        "operationId": "getAdminPortfolio",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar portofolio admin.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": "success",
+                  "data": [
+                    {
+                      "id": 1,
+                      "title": "Kemeja PDH Komunitas",
+                      "slug": "kemeja-pdh-komunitas",
+                      "category": "Kemeja",
+                      "client_name": "Komunitas Sepeda Bali",
+                      "description": "Produksi kemeja PDH bahan American drill dengan bordir logo dada kiri.",
+                      "quantity_pcs": 60,
+                      "material_name": "American drill",
+                      "image_url": "https://example.supabase.co/storage/v1/object/public/portfolio-images/portfolio/contoh.jpg",
+                      "is_published": false,
+                      "sort_order": 0,
+                      "created_at": "2026-12-20T00:00:00.000Z",
+                      "updated_at": "2026-12-20T00:00:00.000Z"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentikasi diperlukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Portofolio"
+        ],
+        "summary": "Tambah item portofolio",
+        "operationId": "createPortfolioItem",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "title",
+                  "category"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "example": "Kemeja PDH Komunitas"
+                  },
+                  "slug": {
+                    "type": "string",
+                    "example": "kemeja-pdh-komunitas"
+                  },
+                  "category": {
+                    "type": "string",
+                    "example": "Kemeja"
+                  },
+                  "client_name": {
+                    "type": "string",
+                    "example": "Komunitas Sepeda Bali"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "quantity_pcs": {
+                    "type": "integer",
+                    "example": 60
+                  },
+                  "material_name": {
+                    "type": "string",
+                    "example": "American drill"
+                  },
+                  "image_url": {
+                    "type": "string"
+                  },
+                  "is_published": {
+                    "type": "boolean",
+                    "example": true
+                  },
+                  "sort_order": {
+                    "type": "integer",
+                    "example": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Item portofolio dibuat.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": "success",
+                  "data": {
+                    "id": 1,
+                    "title": "Kemeja PDH Komunitas",
+                    "slug": "kemeja-pdh-komunitas",
+                    "category": "Kemeja",
+                    "client_name": "Komunitas Sepeda Bali",
+                    "description": "Produksi kemeja PDH bahan American drill dengan bordir logo dada kiri.",
+                    "quantity_pcs": 60,
+                    "material_name": "American drill",
+                    "image_url": "https://example.supabase.co/storage/v1/object/public/portfolio-images/portfolio/contoh.jpg",
+                    "is_published": true,
+                    "sort_order": 0,
+                    "created_at": "2026-12-20T00:00:00.000Z",
+                    "updated_at": "2026-12-20T00:00:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi gagal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentikasi diperlukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/portfolio/upload": {
+      "post": {
+        "tags": [
+          "Portofolio"
+        ],
+        "summary": "Upload foto portofolio ke Supabase Storage",
+        "description": "Menerima binary body gambar JPEG/PNG/WebP maksimal 5 MB, memvalidasi MIME + magic bytes, lalu mengunggah ke bucket `portfolio-images`.",
+        "operationId": "uploadPortfolioImage",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Gambar berhasil diunggah.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": "success",
+                  "data": {
+                    "image_url": "https://example.supabase.co/storage/v1/object/public/portfolio-images/portfolio/contoh.jpg",
+                    "path": "portfolio/contoh.jpg"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "File tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentikasi diperlukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Ukuran melebihi 5 MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Supabase Storage belum dikonfigurasi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/portfolio/{id}": {
+      "put": {
+        "tags": [
+          "Portofolio"
+        ],
+        "summary": "Perbarui item portofolio",
+        "operationId": "updatePortfolioItem",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID item portofolio.",
+            "schema": {
+              "type": "integer",
+              "example": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "category": {
+                    "type": "string"
+                  },
+                  "is_published": {
+                    "type": "boolean"
+                  },
+                  "sort_order": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Item portofolio diperbarui.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": "success",
+                  "data": {
+                    "id": 1,
+                    "title": "Kemeja PDH Komunitas",
+                    "slug": "kemeja-pdh-komunitas",
+                    "category": "Kemeja",
+                    "client_name": "Komunitas Sepeda Bali",
+                    "description": "Produksi kemeja PDH bahan American drill dengan bordir logo dada kiri.",
+                    "quantity_pcs": 60,
+                    "material_name": "American drill",
+                    "image_url": "https://example.supabase.co/storage/v1/object/public/portfolio-images/portfolio/contoh.jpg",
+                    "is_published": true,
+                    "sort_order": 0,
+                    "created_at": "2026-12-20T00:00:00.000Z",
+                    "updated_at": "2026-12-20T00:00:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi gagal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentikasi diperlukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Portofolio"
+        ],
+        "summary": "Hapus item portofolio",
+        "operationId": "deletePortfolioItem",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID item portofolio.",
+            "schema": {
+              "type": "integer",
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Item portofolio dihapus.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": "success",
+                  "message": "Item portofolio berhasil dihapus",
+                  "data": {
+                    "id": 1,
+                    "title": "Kemeja PDH Komunitas",
+                    "slug": "kemeja-pdh-komunitas"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentikasi diperlukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/health": {
       "get": {
         "tags": ["Health"],
