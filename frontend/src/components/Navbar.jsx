@@ -143,8 +143,8 @@ export default function Navbar({ onCategory, onSearch, searchQuery = '', homeBas
             autoFocus
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Cari nama produk, kategori, atau bahan..."
-            aria-label="Cari nama produk, kategori, atau bahan"
+            placeholder="Cari kode PR, nama produk, kategori, atau bahan..."
+            aria-label="Cari nama produk, kode PR, kategori, atau bahan"
             className="min-w-0 flex-1 bg-transparent py-2 text-[12px] outline-none placeholder:text-subtle"
           />
           <button type="submit" className="bg-ink px-3 py-2 text-[11px] font-semibold text-surface transition hover:bg-black">

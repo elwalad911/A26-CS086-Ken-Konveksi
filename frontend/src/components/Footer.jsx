@@ -5,14 +5,15 @@ import { waLink } from '../lib/estimate'
 
 function getFooterHref(section, label) {
   if (section === 'PRODUK') {
-    if (label === 'Kemeja PDH & PDL') return '/?kategori=Kemeja#katalog'
-    if (label === 'Hoodie & Jaket') return '/?kategori=Jaket#katalog'
-    if (label === 'Jersey & Wearpack') return '/?kategori=Seragam#katalog'
+    if (['Celana', 'Jaket', 'Kemeja'].includes(label)) {
+      return '/?kategori=' + encodeURIComponent(label) + '#katalog'
+    }
     return '/#katalog'
   }
 
   if (section === 'BANTUAN') {
     if (label === 'Simulasi pesanan') return '/#simulasi'
+    if (label === 'Portofolio') return '/#portofolio'
     if (label === 'FAQ') return '/#faq'
     if (label === 'Cara pesan') return '/#cara-pesan'
   }
@@ -71,7 +72,7 @@ export default function Footer() {
           <div className="grid grid-cols-2 gap-x-12 gap-y-8 sm:grid-cols-3">
             {Object.entries(FOOTER_LINKS).map(([title, links]) => (
               <div key={title}>
-                <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/40">{title}</p>
+                <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/70">{title}</p>
                 <ul className="mt-4 space-y-3">
                   {links.map((label) => (
                     <li key={label}>
@@ -94,7 +95,7 @@ export default function Footer() {
           </p>
         </div>
 
-        <div className="flex flex-col justify-between gap-2 border-t border-white/10 py-6 font-mono text-[9px] text-white/40 sm:flex-row">
+        <div className="flex flex-col justify-between gap-2 border-t border-white/10 pt-6 pb-24 font-mono text-[9px] text-white/70 sm:flex-row sm:pb-6">
           <p>© 2026 Ken Konveksi · Capstone Asah 2026 — A26-CS086</p>
           <p>Katalog tersinkron dengan API Ken Konveksi</p>
         </div>

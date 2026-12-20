@@ -9,7 +9,7 @@ function Card({ icon: Icon, tag, title, text, cta, onClick, href, children }) {
         <span className="grid h-10 w-10 place-items-center border border-white/30"><Icon size={15} /></span>
         <span className="bg-rule px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-ink">{tag}</span>
       </div>
-      <div className="mt-5 flex min-h-[220px] flex-col justify-between bg-rule p-5 text-ink">{children}</div>
+      <div className="mt-5 flex min-h-[220px] flex-col justify-between bg-surface p-5 text-ink">{children}</div>
       <h3 className="mt-6 font-serif text-[28px] leading-none">{title}</h3>
       <p className="mt-3 text-[12px] leading-relaxed text-white/60">{text}</p>
       {href ? (

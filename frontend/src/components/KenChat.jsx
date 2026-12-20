@@ -114,6 +114,15 @@ export default function KenChat() {
   }, [getProduct])
 
   useEffect(() => {
+    if (!open) return undefined
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open])
+
+  useEffect(() => {
     end.current?.scrollIntoView({ block: 'nearest' })
   }, [msgs, open, sending])
 
@@ -122,10 +131,10 @@ export default function KenChat() {
   return (
     <>
       {open && (
-        <section aria-label="Tanya Ken" className="fixed bottom-24 right-6 z-50 flex max-h-[70vh] w-[340px] max-w-[calc(100vw-3rem)] flex-col border border-ink bg-surface shadow-[6px_6px_0_0_#222]">
+        <section aria-label="Tanya Ken" className="fixed bottom-20 left-3 right-3 z-50 flex max-h-[calc(100vh-7rem)] w-auto flex-col border border-ink bg-surface shadow-[6px_6px_0_0_#222] sm:bottom-24 sm:left-auto sm:right-6 sm:max-h-[70vh] sm:w-[360px] sm:max-w-[calc(100vw-3rem)]">
           <header className="flex items-center justify-between bg-night px-4 py-3 text-white">
             <span className="flex items-center gap-2 text-[12px] font-bold"><Logo size={26} /> Tanya Ken</span>
-            <button aria-label="Tutup" onClick={() => setOpen(false)} className="cursor-pointer"><X size={15} /></button>
+            <button aria-label="Tutup" onClick={() => setOpen(false)} className="grid h-8 w-8 cursor-pointer place-items-center rounded-full hover:bg-white/15"><X size={15} /></button>
           </header>
 
           <div className="flex-1 space-y-3 overflow-y-auto p-4">
@@ -161,6 +170,7 @@ export default function KenChat() {
               value={input}
               onChange={(event) => setInput(event.target.value)}
               placeholder="Tulis pertanyaan..."
+              aria-label="Tulis pertanyaan untuk Ken"
               maxLength={2000}
               className="min-w-0 flex-1 border border-ink bg-transparent px-2.5 py-2 text-[12px] outline-none placeholder:text-subtle"
             />
@@ -184,9 +194,14 @@ export default function KenChat() {
         </section>
       )}
 
-      <button onClick={() => setOpen((value) => !value)} aria-expanded={open}
-        className="fixed bottom-6 right-6 z-50 flex cursor-pointer items-center gap-3 rounded-full bg-night py-1.5 pl-1.5 pr-5 text-[12px] font-semibold text-white shadow-2xl transition hover:-translate-y-0.5">
-        <Logo size={36} /> Tanya Ken
+      <button
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-label={open ? 'Tutup Tanya Ken' : 'Buka Tanya Ken'}
+        className="fixed bottom-4 right-4 z-50 flex cursor-pointer items-center gap-3 rounded-full bg-night p-1.5 text-[12px] font-semibold text-white shadow-2xl transition hover:-translate-y-0.5 sm:bottom-6 sm:right-6 sm:pr-5"
+      >
+        <Logo size={36} />
+        <span className="hidden sm:inline">Tanya Ken</span>
       </button>
     </>
   )

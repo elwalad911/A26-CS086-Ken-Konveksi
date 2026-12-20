@@ -9,8 +9,8 @@
   --color-paper: #e4e3df;   /* latar halaman */
   --color-surface: #f1f0ec; /* kartu, navbar */
   --color-ink: #222222;     /* teks & garis */
-  --color-muted: #6e6d6a;
-  --color-subtle: #a9a8a4;
+  --color-muted: #5c5b58;   /* teks sekunder, kontras AA di paper/surface */
+  --color-subtle: #62615e;  /* placeholder & label kecil, kontras AA */
   --color-rule: #c7c6c2;
   --color-night: #0d1015;   /* section gelap */
   --color-night-2: #151a21;

@@ -8,10 +8,10 @@ export const OWNER = {
 
 export const NAV = [
   { label: 'Produk', href: '#produk' },
-  { label: 'Kategori', menu: ['Kaos', 'Polo', 'Kemeja', 'Jaket', 'Seragam', 'Totebag'] },
+  { label: 'Katalog', menu: ['Celana', 'Jaket', 'Kemeja'] },
+  { label: 'Portofolio', href: '#portofolio' },
   { label: 'Simulasi Pesanan', href: '#simulasi' },
   { label: 'Cara Pesan', href: '#cara-pesan' },
-  { label: 'Portofolio', href: '#katalog' },
 ]
 
 export const HERO_FEATURES = [
@@ -38,28 +38,53 @@ export const STEPS = [
 export const ASSURANCES = ['Tanpa pembayaran di website', 'Harga final dikonfirmasi Owner', 'Data pesanan tidak disimpan']
 
 
+// 8 FAQ asli dataset DS (ai-ml/data/faq.csv).
 export const FAQS = [
-  { q: 'Berapa minimal order?', a: 'Minimal 12 pcs per desain. Ukuran dan warna boleh dicampur dalam satu pesanan.' },
-  { q: 'Berapa lama proses produksinya?', a: 'Waktu pengerjaan mengikuti jenis produk dan jumlah pesanan. Estimasi pada halaman detail bersifat acuan; waktu pasti dikonfirmasi Owner.' },
-  { q: 'Apakah bisa dibantu desain?', a: 'Bisa. Kirim desain atau idemu lewat WhatsApp, Owner bantu hitungkan dan arahkan.' },
-  { q: 'Bahan apa saja yang tersedia?', a: 'Pilihan bahan ditampilkan pada halaman detail produk dan di simulasi pesanan. Ketersediaannya mengikuti data katalog.' },
-  { q: 'Bagaimana sistem pembayarannya?', a: 'Tidak ada pembayaran di website. Harga final dan DP dikonfirmasi Owner lewat WhatsApp.' },
-  { q: 'Apakah harga di website sudah final?', a: 'Belum. Estimasi dihitung dari tarif katalog; harga final dikonfirmasi Owner.' },
-  { q: 'Format file desain apa yang diterima?', a: 'Umumnya PNG atau PDF beresolusi tinggi. Lampirkan lewat chat WhatsApp, Owner akan memastikan formatnya sesuai.' },
-  { q: 'Apakah bisa kirim ke luar kota?', a: 'Bisa. Ongkir dihitung dan dikonfirmasi Owner bersama harga final.' },
+  {
+    q: 'Berapa minimum pesanan custom?',
+    a: 'Minimum 12 pcs per warna. Ukuran boleh dicampur dalam satu warna.',
+  },
+  {
+    q: 'Bisa membeli produk yang sudah tersedia?',
+    a: 'Bisa. Jumlah pembelian mengikuti stok yang tersedia.',
+  },
+  {
+    q: 'Berapa lama pengerjaannya?',
+    a: 'Untuk pesanan 12 pcs, perkiraannya sekitar dua minggu sejak pesanan disepakati. Tim konveksi akan mengonfirmasi jadwal sesuai antrean.',
+  },
+  {
+    q: 'Apa yang perlu disiapkan untuk memesan?',
+    a: 'Siapkan referensi model, jumlah per warna, ukuran, bahan, posisi bordir, dan tenggat. Tim konveksi akan membantu menyepakati sampel dan harga final melalui WhatsApp.',
+  },
+  {
+    q: 'Bagaimana biaya bordir dihitung?',
+    a: 'Estimasi jasa bordir Rp15.000/pcs. Biaya file Rp35.000 untuk tiap desain berbeda dan gratis pada pesanan di atas 100 pcs. Tarif jasa akhir mengikuti desain.',
+  },
+  {
+    q: 'Bisa membawa kain sendiri?',
+    a: 'Bisa. Sampaikan jenis kain dan jumlah pesanan agar tim konveksi dapat menghitung ongkos produksi.',
+  },
+  {
+    q: 'Berapa perkiraan ongkos produksi untuk model celana pendek atau panjang?',
+    a: 'Untuk model celana pendek atau panjang dengan kain dari pelanggan, perkiraan ongkos produksi sekitar Rp75.000–Rp95.000 per pcs, tergantung modelnya.',
+  },
+  {
+    q: 'Apakah Shortpants sama dengan Boardshort?',
+    a: 'Boardshort adalah celana pendek khusus aktivitas air yang terbuat dari bahan ringan dan cepat kering dengan pinggang tali serut, sedangkan short pants adalah istilah umum untuk celana pendek kasual harian berbahan kain lebih tebal (seperti katun atau denim) yang umumnya memakai kancing dan resleting.',
+  },
 ]
 
 export const FOOTER_LINKS = {
   PRODUK: [
-    'Kaos & Polo',
-    'Kemeja PDH & PDL',
-    'Hoodie & Jaket',
-    'Jersey & Wearpack',
+    'Celana',
+    'Jaket',
+    'Kemeja',
     'Lihat semua produk',
   ],
   BANTUAN: [
     'Simulasi pesanan',
     'Tanya Ken',
+    'Portofolio',
     'FAQ',
     'Cara pesan',
   ],

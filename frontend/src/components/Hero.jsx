@@ -74,7 +74,7 @@ export default function Hero() {
           </p>
 
           {product && (
-            <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 font-mono text-[10px] text-white/65">
+            <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 font-mono text-[10px] text-white/75">
               <span>{product.name}</span>
               <span>{product.price ? priceLabel(product) : 'Harga melalui simulasi'}</span>
               <span>MOQ {product.min_order} pcs</span>
@@ -121,13 +121,13 @@ export default function Hero() {
                 >
                   <ArrowRight size={13} />
                 </button>
-                <span className="font-mono text-[9px] text-white/45">
+                <span className="font-mono text-[9px] text-white/70">
                   {String(activeIndex + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
                 </span>
               </>
             )}
             {slides.length <= 1 && (
-              <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/45">
+              <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/70">
                 {product ? 'Produk dari katalog' : 'Katalog Ken Konveksi'}
               </span>
             )}
@@ -148,7 +148,7 @@ export default function Hero() {
           <div className="absolute bottom-8 left-6 right-6 flex items-end justify-between gap-4">
             <p className="flex flex-col gap-1 bg-surface px-3 py-2 text-[11px] font-medium text-ink">
               <span className="font-mono text-[9px] uppercase tracking-wider text-muted">
-                {product?.slug || 'Ken Konveksi'}
+                {product?.product_code || product?.slug || 'Ken Konveksi'}
               </span>
               <span>{product?.name || 'Katalog produk custom'}</span>
               {product && <span className="text-[10px] font-normal text-muted">{product.cat} · MOQ {product.min_order} pcs</span>}
@@ -158,7 +158,7 @@ export default function Hero() {
                 href={whatsappHref}
                 target="_blank"
                 rel="noreferrer"
-                className="shrink-0 border border-white/50 bg-night/70 px-3 py-2 text-[10px] font-medium text-white transition hover:bg-white hover:text-ink"
+                className="shrink-0 border border-white/70 bg-night px-3 py-2 text-[10px] font-medium text-white transition hover:bg-white hover:text-ink"
               >
                 Tanya Owner
               </a>

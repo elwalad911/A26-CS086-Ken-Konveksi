@@ -56,6 +56,13 @@ export async function fetchFabrics() {
   return Array.isArray(data?.data) ? data.data : []
 }
 
+export async function fetchPortfolio(category) {
+  const { data } = await api.get('/portfolio', {
+    params: category && category !== 'Semua' ? { category } : undefined,
+  })
+  return Array.isArray(data?.data) ? data.data : []
+}
+
 export async function estimateOrder(payload) {
   const { data } = await api.post('/orders/estimate', payload)
   return data?.data ?? null

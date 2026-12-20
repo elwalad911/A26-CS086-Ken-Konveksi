@@ -3,6 +3,7 @@ import { ArrowRight, RefreshCw, Search } from 'lucide-react'
 import { Container, Doodle, Eyebrow, Heading, SafeImage } from './ui'
 import { useCatalog } from '../context/CatalogContext'
 import { priceLabel } from '../lib/estimate'
+import { PRICING_STATUS_LABELS } from '../data/fallbackCatalog'
 
 function getSortPrice(product) {
   const value = Number(product.price?.[0])
@@ -18,6 +19,14 @@ function comparePrice(a, b, descending = false) {
   return (descending ? priceB - priceA : priceA - priceB) || a.name.localeCompare(b.name, 'id')
 }
 
+function getDisplayPricingStatus(product) {
+  if (product.pricing_status && product.pricing_status !== 'terkunci') {
+    return product.pricing_status
+  }
+  if (product.has_unconfirmed_pricing) return 'perlu_konfirmasi'
+  return null
+}
+
 export default function Catalog({ category, onCategory, searchQuery = '', onSearch }) {
   const { products, categoryCounts, loading, usingFallback, error, refresh } = useCatalog()
   const [sortBy, setSortBy] = useState('featured')
@@ -27,22 +36,34 @@ export default function Catalog({ category, onCategory, searchQuery = '', onSear
     const filtered = products.filter((product) => {
       const categoryMatch = category === 'Semua' || product.cat === category
       const searchable = [
+        product.product_code,
         product.name,
         product.slug,
+        product.model,
         product.category,
         product.cat,
         product.description,
         product.material,
+        product.material_code,
         ...(product.materials || []).map((material) => material.name),
-      ].join(' ').toLocaleLowerCase('id')
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLocaleLowerCase('id')
       return categoryMatch && (!query || searchable.includes(query))
     })
 
     return filtered.sort((a, b) => {
+      if (sortBy === 'code') {
+        return String(a.product_code ?? a.name).localeCompare(String(b.product_code ?? b.name), 'id')
+      }
       if (sortBy === 'name') return a.name.localeCompare(b.name, 'id')
       if (sortBy === 'price-asc') return comparePrice(a, b)
       if (sortBy === 'price-desc') return comparePrice(a, b, true)
-      return Number(Boolean(b.is_featured)) - Number(Boolean(a.is_featured)) || a.name.localeCompare(b.name, 'id')
+      return (
+        Number(Boolean(b.is_featured)) - Number(Boolean(a.is_featured)) ||
+        String(a.product_code ?? a.name).localeCompare(String(b.product_code ?? b.name), 'id')
+      )
     })
   }, [products, category, searchQuery, sortBy])
 
@@ -64,7 +85,11 @@ export default function Catalog({ category, onCategory, searchQuery = '', onSear
               {items.length} dari {products.length} produk ditampilkan
             </p>
           </div>
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter kategori">
+          <div
+            className="flex flex-wrap gap-2"
+            role="tablist"
+            aria-label="Filter kategori katalog"
+          >
             {Object.entries(categoryCounts).map(([name, total]) => (
               <button
                 key={name}
@@ -72,7 +97,12 @@ export default function Catalog({ category, onCategory, searchQuery = '', onSear
                 role="tab"
                 aria-selected={category === name}
                 onClick={() => onCategory(name)}
-                className={'cursor-pointer border border-ink px-4 py-2 text-[11px] font-medium transition ' + (category === name ? 'bg-ink text-surface' : 'bg-surface hover:bg-paper')}
+                className={
+                  'cursor-pointer border border-ink px-4 py-2 text-[11px] font-medium transition ' +
+                  (category === name
+                    ? 'bg-ink text-surface'
+                    : 'bg-surface hover:bg-rule/40')
+                }
               >
                 {name} ({total})
               </button>
@@ -86,8 +116,8 @@ export default function Catalog({ category, onCategory, searchQuery = '', onSear
             <input
               value={searchQuery}
               onChange={(event) => onSearch?.(event.target.value)}
-              placeholder="Cari nama produk, kategori, atau bahan..."
-              aria-label="Cari produk berdasarkan nama, kategori, atau bahan"
+              placeholder="Cari kode PR, nama produk, kategori, atau bahan..."
+              aria-label="Cari produk berdasarkan kode, nama, kategori, atau bahan"
               className="w-full min-w-0 bg-transparent py-2 text-[12px] outline-none placeholder:text-subtle"
             />
           </label>
@@ -100,6 +130,7 @@ export default function Catalog({ category, onCategory, searchQuery = '', onSear
               className="min-w-0 cursor-pointer border border-rule bg-transparent px-3 py-2 text-[11px] outline-none"
             >
               <option value="featured">Produk unggulan</option>
+              <option value="code">Kode produk</option>
               <option value="name">Nama A–Z</option>
               <option value="price-asc">Harga terendah</option>
               <option value="price-desc">Harga tertinggi</option>
@@ -108,13 +139,20 @@ export default function Catalog({ category, onCategory, searchQuery = '', onSear
         </div>
 
         {usingFallback && (
-          <div className="mt-6 flex flex-col gap-3 border border-ink bg-paper px-4 py-4 sm:flex-row sm:items-center sm:justify-between" role="status" aria-live="polite">
+          <div
+            className="mt-6 flex flex-col gap-3 border border-ink bg-surface px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
+            role="status"
+            aria-live="polite"
+          >
             <div>
               <p className="text-[11px] font-semibold text-ink">
-                {loading ? 'Mencoba menghubungkan kembali ke server katalog…' : 'Server katalog belum dapat dihubungi.'}
+                {loading
+                  ? 'Mencoba menghubungkan kembali ke server katalog…'
+                  : 'Server katalog belum dapat dihubungi.'}
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-muted">
-                {error || 'Data cadangan sedang ditampilkan. Harga final tetap dikonfirmasi Owner.'}
+                {error ||
+                  'Data cadangan dataset DS sedang ditampilkan. Harga final tetap dikonfirmasi Owner.'}
               </p>
             </div>
             <button
@@ -129,9 +167,9 @@ export default function Catalog({ category, onCategory, searchQuery = '', onSear
           </div>
         )}
 
-        <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
+        <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {loading && products.length === 0
-            ? Array.from({ length: 6 }).map((_, index) => (
+            ? Array.from({ length: 10 }).map((_, index) => (
                 <div key={index} className="animate-pulse border border-ink bg-surface">
                   <div className="aspect-[3/4] bg-rule" />
                   <div className="space-y-2 border-t border-ink p-3">
@@ -140,45 +178,64 @@ export default function Catalog({ category, onCategory, searchQuery = '', onSear
                   </div>
                 </div>
               ))
-            : items.map((product) => (
-                <a
-                  key={product.slug}
-                  href={'/produk/' + encodeURIComponent(product.slug)}
-                  aria-label={'Lihat detail ' + product.name}
-                  className="group cursor-pointer border border-ink bg-surface text-left transition hover:-translate-y-0.5 hover:shadow-[4px_4px_0_0_#222]"
-                >
-                  <div className="relative aspect-[3/4] overflow-hidden bg-rule">
-                    <SafeImage
-                      src={product.img}
-                      alt={product.name}
-                      loading="lazy"
-                      className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
-                    />
-                    {product.is_featured && (
-                      <span className="absolute right-2 top-2 bg-ink px-2 py-1 font-mono text-[8px] uppercase tracking-wider text-surface">
-                        Unggulan
+            : items.map((product) => {
+                const pricingStatus = getDisplayPricingStatus(product)
+                const pricingStatusLabel = pricingStatus
+                  ? PRICING_STATUS_LABELS[pricingStatus] ?? pricingStatus
+                  : ''
+                return (
+                  <a
+                    key={product.slug}
+                    href={'/produk/' + encodeURIComponent(product.slug)}
+                    aria-label={'Lihat detail ' + product.name}
+                    className="group flex cursor-pointer flex-col border border-ink bg-surface text-left transition hover:-translate-y-0.5 hover:shadow-[4px_4px_0_0_#222]"
+                  >
+                    <div className="relative aspect-[3/4] overflow-hidden bg-rule">
+                      <SafeImage
+                        src={product.img}
+                        alt={product.name}
+                        loading="lazy"
+                        fallbackLabel="Foto menyusul"
+                        className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+                      />
+                      {product.is_featured && (
+                        <span className="absolute right-2 top-2 bg-ink px-2 py-1 font-mono text-[8px] uppercase tracking-wider text-surface">
+                          Unggulan
+                        </span>
+                      )}
+                      <span className="absolute left-2 top-2 max-w-[75%] truncate border border-ink bg-surface px-1.5 py-0.5 font-mono text-[9px] font-semibold text-ink">
+                        {product.product_code || product.slug}
                       </span>
-                    )}
-                    <span className="absolute left-2 top-2 max-w-[75%] truncate bg-surface/90 px-1.5 py-0.5 font-mono text-[9px] text-muted">
-                      {product.slug}
-                    </span>
-                  </div>
-                  <div className="border-t border-ink p-3">
-                    <p className="text-[12px] font-bold leading-snug">{product.name}</p>
-                    <p className="mt-1 text-[9px] uppercase tracking-wider text-muted">{product.cat}</p>
-                    <p className="mt-1 line-clamp-2 text-[10px] text-muted">{product.material}</p>
-                    <p className="mt-2 font-mono text-[10px]">{priceLabel(product)}</p>
-                    <p className="mt-1 font-mono text-[9px] text-muted">Min. order {product.min_order} pcs</p>
-                  </div>
-                </a>
-              ))}
+                    </div>
+                    <div className="flex flex-1 flex-col border-t border-ink p-3">
+                      <p className="text-[12px] font-bold leading-snug">{product.name}</p>
+                      <p className="mt-1 text-[9px] uppercase tracking-wider text-muted">
+                        {product.cat}
+                        {product.model ? ` · ${product.model}` : ''}
+                      </p>
+                      <p className="mt-1 line-clamp-2 text-[10px] text-muted">{product.material}</p>
+                      <p className="mt-2 font-mono text-[10px] font-semibold">{priceLabel(product)}</p>
+                      <p className="mt-1 font-mono text-[9px] text-muted">
+                        Min. order {product.min_order} pcs
+                      </p>
+                      {pricingStatusLabel && (
+                        <span className="mt-2 inline-flex w-fit border border-ink bg-paper px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-wide text-ink">
+                          {pricingStatusLabel}
+                        </span>
+                      )}
+                    </div>
+                  </a>
+                )
+              })}
         </div>
 
         {!loading && items.length === 0 && (
           <div className="mt-8 border border-ink bg-surface px-6 py-12 text-center">
             <Eyebrow>Produk tidak ditemukan</Eyebrow>
             <p className="mt-3 font-serif text-[26px]">Coba kata kunci atau kategori lain.</p>
-            <p className="mt-2 text-[11px] text-muted">Pencarian hanya mencakup data produk dan bahan yang tersedia di katalog.</p>
+            <p className="mt-2 text-[11px] text-muted">
+              Pencarian hanya mencakup data produk dan bahan yang tersedia di katalog.
+            </p>
             <button
               type="button"
               onClick={resetFilters}

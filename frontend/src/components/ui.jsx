@@ -17,7 +17,7 @@ const VARIANTS = {
   dark: 'bg-ink text-surface hover:bg-black',
   light: 'bg-surface text-ink hover:bg-white',
   outline: 'border border-ink text-ink hover:bg-ink hover:text-surface',
-  ghost: 'border border-white/50 text-white hover:bg-white hover:text-ink',
+  ghost: 'border border-white/70 text-white hover:bg-white hover:text-ink',
 }
 
 // Tombol bergaya label mono (huruf kapital), dipakai di hero & CTA.

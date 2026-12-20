@@ -4,6 +4,7 @@ import Hero from '../components/Hero'
 import Categories from '../components/Categories'
 import Highlights from '../components/Highlights'
 import Catalog from '../components/Catalog'
+import Portfolio from '../components/Portfolio'
 import Simulator from '../components/Simulator'
 import HowTo from '../components/HowTo'
 import Faq from '../components/Faq'
@@ -35,7 +36,10 @@ export default function LandingPage() {
   useEffect(() => {
     if (loading) return
     if (category !== DEFAULT_CATEGORY && !(category in categoryCounts)) {
-      setCategory(DEFAULT_CATEGORY)
+      const match = Object.keys(categoryCounts).find(
+        (key) => key.toLowerCase() === String(category).toLowerCase(),
+      )
+      setCategory(match ?? DEFAULT_CATEGORY)
     }
     if (productSlug && !getProduct(productSlug)) {
       setProductSlug(products[0]?.slug ?? '')
@@ -43,8 +47,9 @@ export default function LandingPage() {
   }, [loading, category, categoryCounts, getProduct, productSlug, products])
 
   useEffect(() => {
-    if (window.location.hash !== '#simulasi' && window.location.hash !== '#katalog') return
-    const target = window.location.hash.slice(1)
+    const hash = window.location.hash
+    if (!['#simulasi', '#katalog', '#portofolio'].includes(hash)) return
+    const target = hash.slice(1)
     const timer = window.setTimeout(() => scrollToId(target), 0)
     return () => window.clearTimeout(timer)
   }, [])
@@ -72,6 +77,7 @@ export default function LandingPage() {
           searchQuery={searchQuery}
           onSearch={setSearchQuery}
         />
+        <Portfolio />
         <Simulator productSlug={productSlug} onProduct={setProductSlug} />
         <HowTo />
         <Faq />
