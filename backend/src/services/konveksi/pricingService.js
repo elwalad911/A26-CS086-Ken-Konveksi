@@ -5,16 +5,25 @@
  * - `orderController` (POST /api/v1/orders/estimate)
  * - AI tool `calculateKonveksiQuote` (src/services/ai/tools.js)
  *
- * Jangan menduplikasi rumus harga di controller/tool lain. Semua angka
- * diskon, biaya cetak, jumbo, dan total wajib berasal dari fungsi ini.
+ * Sumber tarif: dataset DS (`aturan_harga_tunggal.csv`) melalui katalog
+ * kanonik `src/data/catalog.js`. Jangan menduplikasi rumus harga di
+ * controller/tool lain.
+ *
+ * Aturan utama dataset DS:
+ * - Produksi & ongkos proses: minimal 12 pcs per warna (ukuran boleh campur).
+ * - Stok: boleh mulai 1 pcs sesuai ketersediaan.
+ * - Bordir: Rp15.000/pcs + Rp35.000/desain untuk pesanan 1–100 pcs;
+ *   biaya file gratis mulai 101 pcs.
+ * - Tarif dapat berupa rentang min–maks; kedua batas dihitung terpisah.
+ * - Tidak ada diskon volume pada dataset DS.
  */
 
 const {
   PRINT_METHODS,
-  JUMBO_SURCHARGES,
-  EXTRA_DESIGN_POINT_PRICE,
-  ZIPPER_SURCHARGE,
-  EXTRA_POCKET_OR_REFLECTOR_SURCHARGE,
+  EMBROIDERY_PRICING,
+  MATERIAL_PROVIDER_LABELS,
+  PRICING_STATUS_LABELS,
+  SERVICE_TYPE_LABELS,
   getProductById,
   getFabricByCode,
   getDiscountTier
@@ -29,12 +38,109 @@ function formatSizeBreakdown(sizes) {
     .join(', ');
 }
 
-function resolveFabricPriceOverride(override, fabricCode) {
+function toSafeInteger(value, fallback = 0) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.trunc(parsed) : fallback;
+}
+
+function normalizeServiceType(value) {
+  return String(value ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
+}
+
+function normalizeMaterialProvider(value) {
+  return String(value ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
+}
+
+function resolveFabricPriceOverride(override, selectedFabricCode) {
   if (!override || typeof override !== 'object') return null;
-  const raw = override[fabricCode];
+  const raw =
+    override[selectedFabricCode] ??
+    override[String(selectedFabricCode ?? '').toLowerCase()];
   if (raw === undefined || raw === null || raw === '') return null;
-  const price = Number(raw);
-  return Number.isFinite(price) && price >= 0 ? price : null;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
+
+function pickRule(rules, requestedService, requestedProvider) {
+  if (rules.length === 0) return null;
+
+  const exact = rules.find(
+    (rule) =>
+      (!requestedService || rule.service_type === requestedService) &&
+      (!requestedProvider || rule.material_provider === requestedProvider)
+  );
+  if (exact) return exact;
+
+  if (requestedService) {
+    const byService = rules.find((rule) => rule.service_type === requestedService);
+    if (byService) return byService;
+  }
+
+  if (requestedProvider) {
+    const byProvider = rules.find(
+      (rule) => rule.material_provider === requestedProvider
+    );
+    if (byProvider) return byProvider;
+  }
+
+  return rules[0];
+}
+
+function calculateEmbroidery(quantity, input) {
+  const rawDesignCount =
+    input.embroideryDesignCount ??
+    input.embroidery_design_count ??
+    input.designCount ??
+    input.design_count ??
+    input.embroidery?.designCount ??
+    input.embroidery?.design_count;
+
+  const explicitEnabled =
+    input.useEmbroidery ??
+    input.use_embroidery ??
+    input.embroidery?.enabled ??
+    (typeof input.embroidery === 'boolean' ? input.embroidery : undefined);
+
+  const designCount = Math.max(0, toSafeInteger(rawDesignCount, 0));
+  const enabled = Boolean(explicitEnabled) || designCount > 0;
+
+  if (!enabled) {
+    return {
+      enabled: false,
+      designCount: 0,
+      servicePricePerPcs: EMBROIDERY_PRICING.servicePricePerPcs,
+      serviceTotal: 0,
+      filePricePerDesign: 0,
+      fileTotal: 0,
+      total: 0,
+      freeFile: quantity >= EMBROIDERY_PRICING.freeFileThreshold
+    };
+  }
+
+  const resolvedDesignCount = Math.max(1, designCount);
+  const freeFile = quantity >= EMBROIDERY_PRICING.freeFileThreshold;
+  const filePricePerDesign = freeFile
+    ? 0
+    : EMBROIDERY_PRICING.filePricePerDesignUnder100;
+  const serviceTotal = quantity * EMBROIDERY_PRICING.servicePricePerPcs;
+  const fileTotal = resolvedDesignCount * filePricePerDesign;
+
+  return {
+    enabled: true,
+    designCount: resolvedDesignCount,
+    servicePricePerPcs: EMBROIDERY_PRICING.servicePricePerPcs,
+    serviceTotal,
+    filePricePerDesign,
+    fileTotal,
+    total: serviceTotal + fileTotal,
+    freeFile
+  };
 }
 
 function calculateQuote(input = {}) {
@@ -60,115 +166,219 @@ function calculateQuote(input = {}) {
     const requestedFabric = getFabricByCode(input.fabricId);
     const recommendedFabric = getFabricByCode(selectedFabricId);
     warnings.push(
-      `Bahan "${requestedFabric?.name ?? input.fabricId}" kurang umum untuk ${product.name}; perhitungan dialihkan ke bahan rekomendasi "${recommendedFabric.name}".`
+      `Bahan "${requestedFabric?.name ?? input.fabricId}" kurang umum untuk ${product.name}; perhitungan dialihkan ke bahan rekomendasi "${recommendedFabric?.name ?? selectedFabricId}".`
     );
   }
 
-  const fabric = getFabricByCode(selectedFabricId);
-  const unitBasePrice =
-    resolveFabricPriceOverride(input.fabricPricesOverride, selectedFabricId) ??
-    product.fabricPrices[selectedFabricId] ??
-    Object.values(product.fabricPrices)[0] ??
-    75000;
-
-  const printMethodId = input.printMethod ?? product.defaultPrintMethod;
-  const printSpec = PRINT_METHODS[printMethodId] ?? PRINT_METHODS[product.defaultPrintMethod];
-
-  if (quantity < product.min_order) {
-    warnings.push(
-      `Minimal order (MOQ) untuk ${product.name} adalah ${product.min_order} pcs. Pesanan di bawah MOQ dapat dikenakan biaya setup sablon/pola atau penyesuaian harga konfirmasi admin.`
-    );
-  }
-
-  if (quantity < printSpec.minRecommendedQty) {
-    warnings.push(
-      `Metode ${printSpec.name} direkomendasikan minimal ${printSpec.minRecommendedQty} pcs agar biaya cetak lebih efisien (alternatif hemat untuk <24 pcs: Sablon DTF).`
-    );
-  }
-
-  const tier = getDiscountTier(quantity);
-  const subtotalBase = unitBasePrice * quantity;
-  const discountAmount = Math.round(
-    (subtotalBase * tier.discountPercent) / 100
-  );
-
-  const printCostPerUnit = printSpec.pricePerUnit;
-  const printTotal = printCostPerUnit * quantity;
-
-  const extraDesignPoints = Math.max(0, input.extraDesignPoints ?? 0);
-  const extraDesignTotal =
-    extraDesignPoints * EXTRA_DESIGN_POINT_PRICE * quantity;
-
-  const longSleeve = Boolean(input.longSleeve && product.supportsLongSleeve);
-  const longSleeveCostPerUnit = longSleeve ? product.longSleeveSurcharge : 0;
-  const longSleeveTotal = longSleeveCostPerUnit * quantity;
-
-  const zipper = Boolean(input.zipper && product.supportsZipper);
-  const zipperTotal = zipper ? ZIPPER_SURCHARGE * quantity : 0;
-
-  const extraPocketOrReflector = Boolean(input.extraPocketOrReflector);
-  const extraPocketTotal = extraPocketOrReflector
-    ? EXTRA_POCKET_OR_REFLECTOR_SURCHARGE * quantity
-    : 0;
-
-  const jumboCounts = {
-    XXL: Math.max(0, input.sizeBreakdown?.XXL ?? 0),
-    '3XL': Math.max(0, input.sizeBreakdown?.['3XL'] ?? 0),
-    '4XL': Math.max(0, input.sizeBreakdown?.['4XL'] ?? 0)
+  const fabric = getFabricByCode(selectedFabricId) ?? {
+    code: selectedFabricId,
+    name: selectedFabricId
   };
 
+  const requestedService = normalizeServiceType(
+    input.serviceType ?? input.service_type
+  );
+  const requestedProvider = normalizeMaterialProvider(
+    input.materialProvider ?? input.material_provider
+  );
+
+  const rule = pickRule(product.pricingOptions, requestedService, requestedProvider);
+  if (!rule) {
+    throw new Error(`Aturan harga untuk produk '${product.slug}' belum tersedia.`);
+  }
+
+  if (requestedService && rule.service_type !== requestedService) {
+    warnings.push(
+      `Layanan "${SERVICE_TYPE_LABELS[requestedService] ?? requestedService}" tidak memiliki aturan khusus untuk ${product.name}; perhitungan memakai layanan "${SERVICE_TYPE_LABELS[rule.service_type] ?? rule.service_type}".`
+    );
+  }
+
+  if (requestedProvider && rule.material_provider !== requestedProvider) {
+    warnings.push(
+      `Penyedia bahan "${MATERIAL_PROVIDER_LABELS[requestedProvider] ?? requestedProvider}" tidak memiliki aturan khusus untuk ${product.name}; perhitungan memakai aturan "${MATERIAL_PROVIDER_LABELS[rule.material_provider] ?? rule.material_provider}".`
+    );
+  }
+
+  const colorBreakdown =
+    input.colorBreakdown ?? input.color_breakdown ?? input.colorQuantities;
+  const hasColorBreakdown =
+    colorBreakdown &&
+    typeof colorBreakdown === 'object' &&
+    !Array.isArray(colorBreakdown) &&
+    Object.keys(colorBreakdown).length > 0;
+
+  const colorBreakdownValues = hasColorBreakdown
+    ? Object.values(colorBreakdown).map((value) => Math.max(0, toSafeInteger(value, 0)))
+    : [];
+  const colorCount = hasColorBreakdown
+    ? Math.max(1, Object.keys(colorBreakdown).length)
+    : Math.max(
+        1,
+        toSafeInteger(input.colorCount ?? input.color_count, 1)
+      );
+
+  if (hasColorBreakdown) {
+    const breakdownTotal = colorBreakdownValues.reduce((sum, value) => sum + value, 0);
+    if (breakdownTotal !== quantity) {
+      warnings.push(
+        `Total rincian warna (${breakdownTotal} pcs) berbeda dengan jumlah pesanan (${quantity} pcs).`
+      );
+    }
+  }
+
+  const isStock = rule.service_type === 'stok';
+  const minimumPerColor = isStock ? 1 : rule.min_quantity;
+  const quantityPerColor = hasColorBreakdown
+    ? Math.min(...colorBreakdownValues)
+    : quantity / colorCount;
+
+  const meetsTotalMinimum = quantity >= rule.min_quantity;
+  const meetsPerColorMinimum = isStock || quantityPerColor >= minimumPerColor;
+  const meetsMoq = isStock
+    ? quantity >= 1
+    : meetsTotalMinimum && meetsPerColorMinimum;
+
+  if (!meetsMoq) {
+    if (!meetsTotalMinimum) {
+      warnings.push(
+        `Minimal order (MOQ) untuk ${product.name} adalah ${rule.min_quantity} pcs. Pesanan di bawah MOQ dapat dikenakan penyesuaian harga konfirmasi admin.`
+      );
+    }
+    if (!meetsPerColorMinimum) {
+      const perColorText = Number.isInteger(quantityPerColor)
+        ? quantityPerColor
+        : quantityPerColor.toFixed(2);
+      warnings.push(
+        `MOQ produksi ${product.name} adalah ${minimumPerColor} pcs per warna. Saat ini hanya ${perColorText} pcs per warna dari ${colorCount} warna. Ukuran boleh dicampur dalam satu warna.`
+      );
+    }
+  }
+
+  if (rule.status_rule !== 'terkunci') {
+    warnings.push(
+      `${PRICING_STATUS_LABELS[rule.status_rule] ?? rule.status_rule}: ${rule.notes}`
+    );
+  }
+
+  if (quantity > rule.max_quantity) {
+    warnings.push(
+      `Jumlah pesanan melebihi cakupan aturan harga ${rule.rule_code} (maksimal ${rule.max_quantity} pcs). Konfirmasi ulang tarif ke admin.`
+    );
+  }
+
+  const overridePrice = resolveFabricPriceOverride(
+    input.fabricPricesOverride,
+    selectedFabricId
+  );
+  const unitBasePriceMin =
+    overridePrice ?? Math.max(0, Number(rule.min_unit_price) || 0);
+  const unitBasePriceMax =
+    overridePrice ??
+    Math.max(unitBasePriceMin, Number(rule.max_unit_price) || 0);
+  const unitBasePrice = unitBasePriceMax;
+
+  const subtotalBaseMin = unitBasePriceMin * quantity;
+  const subtotalBaseMax = unitBasePriceMax * quantity;
+  const subtotalBase = subtotalBaseMax;
+
+  const tier = getDiscountTier(quantity);
+  const discountPercent = tier.discountPercent;
+  const discountAmountMin = Math.round((subtotalBaseMin * discountPercent) / 100);
+  const discountAmountMax = Math.round((subtotalBaseMax * discountPercent) / 100);
+
+  const embroidery = calculateEmbroidery(quantity, input);
+
+  const extraDesignPoints = 0;
+  const extraDesignTotal = 0;
+  const longSleeve = false;
+  const longSleeveCostPerUnit = 0;
+  const longSleeveTotal = 0;
+  const zipper = false;
+  const zipperTotal = 0;
+  const extraPocketOrReflector = false;
+  const extraPocketTotal = 0;
+
+  const jumboCounts = { XXL: 0, '3XL': 0, '4XL': 0 };
   const sizeTotalEntered = Object.values(input.sizeBreakdown ?? {}).reduce(
     (sum, count) => sum + (typeof count === 'number' && count > 0 ? count : 0),
     0
   );
   if (sizeTotalEntered > 0 && sizeTotalEntered !== quantity) {
     warnings.push(
-      `Total rincian ukuran (${sizeTotalEntered} pcs) berbeda dengan jumlah pesanan (${quantity} pcs). Tambahan ukuran jumbo tetap dihitung sesuai rincian ukuran jumbo yang dimasukkan.`
+      `Total rincian ukuran (${sizeTotalEntered} pcs) berbeda dengan jumlah pesanan (${quantity} pcs).`
     );
   }
+  const jumboSurchargeTotal = 0;
 
-  const jumboSurchargeTotal =
-    jumboCounts.XXL * JUMBO_SURCHARGES.XXL +
-    jumboCounts['3XL'] * JUMBO_SURCHARGES['3XL'] +
-    jumboCounts['4XL'] * JUMBO_SURCHARGES['4XL'];
-
-  const totalPrice =
-    subtotalBase -
-    discountAmount +
-    printTotal +
-    extraDesignTotal +
-    longSleeveTotal +
-    zipperTotal +
-    extraPocketTotal +
+  const totalPriceMin =
+    subtotalBaseMin -
+    discountAmountMin +
+    embroidery.total +
     jumboSurchargeTotal;
+  const totalPriceMax =
+    subtotalBaseMax -
+    discountAmountMax +
+    embroidery.total +
+    jumboSurchargeTotal;
+  const totalPrice = totalPriceMax;
 
-  const averageUnitPrice =
-    quantity > 0 ? Math.round(totalPrice / quantity) : 0;
+  const averageUnitPriceMin =
+    quantity > 0 ? Math.round(totalPriceMin / quantity) : 0;
+  const averageUnitPrice = quantity > 0 ? Math.round(totalPrice / quantity) : 0;
   const dpPercent = 50;
+  const dpAmountMin = Math.round((totalPriceMin * dpPercent) / 100);
   const dpAmount = Math.round((totalPrice * dpPercent) / 100);
+  const remainingAmountMin = totalPriceMin - dpAmountMin;
   const remainingAmount = totalPrice - dpAmount;
 
-  const extraDays = quantity >= 150 ? 4 : quantity >= 80 ? 2 : 0;
+  const printMethodId = embroidery.enabled ? 'bordir-standar' : 'polos';
+  const printSpec = PRINT_METHODS[printMethodId] ?? PRINT_METHODS.polos;
 
   return {
     productId: product.slug,
+    productCode: product.product_code,
     productName: product.name,
+    category: product.category,
+    model: product.model,
     fabricId: fabric.code,
     fabricName: fabric.name,
-    printMethodId: printSpec.id,
+    serviceType: rule.service_type,
+    serviceTypeLabel:
+      SERVICE_TYPE_LABELS[rule.service_type] ?? rule.service_type,
+    materialProvider: rule.material_provider,
+    materialProviderLabel:
+      MATERIAL_PROVIDER_LABELS[rule.material_provider] ?? rule.material_provider,
+    pricingRuleCode: rule.rule_code,
+    pricingStatus: rule.status_rule,
+    pricingStatusLabel:
+      PRICING_STATUS_LABELS[rule.status_rule] ?? rule.status_rule,
+    pricingNote: rule.notes,
+    requiresConfirmation: rule.status_rule !== 'terkunci',
+    printMethodId,
     printMethodName: printSpec.name,
     quantity,
-    moq: product.min_order,
-    meetsMoq: quantity >= product.min_order,
+    colorCount,
+    quantityPerColor,
+    moq: rule.min_quantity,
+    meetsMoq,
+    minQuantity: rule.min_quantity,
+    maxQuantity: rule.max_quantity,
     unitBasePrice,
+    unitBasePriceMin,
+    unitBasePriceMax,
     subtotalBase,
-    discountPercent: tier.discountPercent,
+    subtotalBaseMin,
+    subtotalBaseMax,
+    discountPercent,
     discountLabel: tier.label,
-    discountAmount,
-    printCostPerUnit,
-    printTotal,
+    discountAmount: discountAmountMax,
+    discountAmountMin,
+    discountAmountMax,
+    printCostPerUnit: 0,
+    printTotal: 0,
+    embroidery,
     extraDesignPoints,
-    extraDesignCostPerPoint: EXTRA_DESIGN_POINT_PRICE,
+    extraDesignCostPerPoint: 0,
     extraDesignTotal,
     longSleeve,
     longSleeveCostPerUnit,
@@ -180,12 +390,17 @@ function calculateQuote(input = {}) {
     jumboCounts,
     jumboSurchargeTotal,
     totalPrice,
+    totalPriceMin,
+    totalPriceMax,
     averageUnitPrice,
+    averageUnitPriceMin,
     dpPercent,
     dpAmount,
+    dpAmountMin,
     remainingAmount,
-    estimatedDaysMin: product.estimatedDaysMin + extraDays,
-    estimatedDaysMax: product.estimatedDaysMax + extraDays,
+    remainingAmountMin,
+    estimatedDaysMin: product.estimatedDaysMin,
+    estimatedDaysMax: product.estimatedDaysMax,
     sizeBreakdownSummary: formatSizeBreakdown(input.sizeBreakdown),
     warnings
   };
@@ -194,5 +409,6 @@ function calculateQuote(input = {}) {
 module.exports = {
   calculateQuote,
   calculateKonveksiQuote: calculateQuote,
+  calculateEmbroidery,
   formatSizeBreakdown
 };

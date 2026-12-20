@@ -20,6 +20,23 @@ const estimateSchema = Joi.object({
     'any.required': 'Jumlah pesanan wajib diisi'
   }),
   color: Joi.string().trim().max(100).allow('', null),
+  color_count: Joi.number().integer().min(1).max(100),
+  color_breakdown: Joi.object()
+    .pattern(
+      Joi.string().trim().min(1).max(60),
+      Joi.number().integer().min(0).max(50000)
+    )
+    .allow(null),
+  service_type: Joi.string()
+    .trim()
+    .lowercase()
+    .valid('produksi', 'stok', 'ongkos_proses'),
+  material_provider: Joi.string()
+    .trim()
+    .lowercase()
+    .valid('konveksi', 'pelanggan', 'tidak_tercatat'),
+  use_embroidery: Joi.boolean(),
+  embroidery_design_count: Joi.number().integer().min(0).max(100),
   size_breakdown: Joi.object({
     S: Joi.number().integer().min(0).max(50000),
     M: Joi.number().integer().min(0).max(50000),
@@ -108,6 +125,11 @@ const loginSchema = Joi.object({
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const baseProductFields = {
+  product_code: Joi.string().trim().uppercase().pattern(/^PR\d{3}$/).max(20).messages({
+    'string.pattern.base': 'Kode produk harus berformat PR001–PR999'
+  }),
+  model: Joi.string().trim().max(120).allow('', null),
+  drive_file_id: Joi.string().trim().max(200).allow('', null),
   name: Joi.string().trim().min(2).max(150).messages({
     'string.empty': 'Nama produk wajib diisi',
     'string.min': 'Nama produk minimal 2 karakter',
@@ -294,6 +316,63 @@ const updateOrderNoteSchema = Joi.object(baseOrderNoteFields)
     'object.min': 'Minimal satu field harus diubah'
   });
 
+const basePortfolioFields = {
+  title: Joi.string().trim().min(2).max(200).messages({
+    'string.empty': 'Judul portofolio wajib diisi',
+    'string.min': 'Judul portofolio minimal 2 karakter',
+    'string.max': 'Judul portofolio maksimal 200 karakter',
+    'any.required': 'Judul portofolio wajib diisi'
+  }),
+  slug: Joi.string().trim().lowercase().pattern(SLUG_PATTERN).max(180).messages({
+    'string.empty': 'Slug portofolio wajib diisi',
+    'string.pattern.base': 'Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung (-)',
+    'string.max': 'Slug maksimal 180 karakter'
+  }),
+  category: Joi.string().trim().min(1).max(100).messages({
+    'string.empty': 'Kategori wajib dipilih',
+    'any.required': 'Kategori wajib dipilih'
+  }),
+  client_name: Joi.string().trim().max(150).allow('', null),
+  description: Joi.string().trim().max(3000).allow('', null),
+  quantity_pcs: Joi.number().integer().min(1).max(1000000).allow(null).messages({
+    'number.base': 'Jumlah pcs harus berupa angka',
+    'number.integer': 'Jumlah pcs harus berupa bilangan bulat',
+    'number.min': 'Jumlah pcs minimal 1'
+  }),
+  material_name: Joi.string().trim().max(150).allow('', null),
+  image_url: Joi.string().trim().max(1000).allow('', null),
+  is_published: Joi.boolean(),
+  sort_order: Joi.number().integer().min(-1000000).max(1000000).messages({
+    'number.base': 'Urutan harus berupa angka',
+    'number.integer': 'Urutan harus berupa bilangan bulat'
+  })
+};
+
+const createPortfolioSchema = Joi.object({
+  ...basePortfolioFields,
+  title: basePortfolioFields.title.required(),
+  category: basePortfolioFields.category.required(),
+  client_name: basePortfolioFields.client_name.default(''),
+  description: basePortfolioFields.description.default(''),
+  quantity_pcs: basePortfolioFields.quantity_pcs.default(null),
+  material_name: basePortfolioFields.material_name.default(''),
+  image_url: basePortfolioFields.image_url.default(''),
+  is_published: basePortfolioFields.is_published.default(true),
+  sort_order: basePortfolioFields.sort_order.default(0)
+})
+  .required()
+  .messages({
+    'any.required': 'Request body JSON wajib dikirim'
+  });
+
+const updatePortfolioSchema = Joi.object(basePortfolioFields)
+  .min(1)
+  .required()
+  .messages({
+    'any.required': 'Request body JSON wajib dikirim',
+    'object.min': 'Minimal satu field harus diubah'
+  });
+
 const uploadImageSchema = Joi.object({
   image: Joi.string().trim().min(20).required().messages({
     'string.empty': 'Data gambar wajib dikirim',
@@ -314,5 +393,7 @@ module.exports = {
   updateProductSchema,
   createOrderNoteSchema,
   updateOrderNoteSchema,
+  createPortfolioSchema,
+  updatePortfolioSchema,
   uploadImageSchema
 };

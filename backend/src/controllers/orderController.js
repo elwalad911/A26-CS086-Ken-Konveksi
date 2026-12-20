@@ -35,6 +35,12 @@ const calculateOrderEstimate = async (req, res, next) => {
     fabric_code,
     quantity,
     color,
+    color_count,
+    color_breakdown,
+    service_type,
+    material_provider,
+    use_embroidery,
+    embroidery_design_count,
     size_breakdown,
     notes
   } = value;
@@ -59,7 +65,16 @@ const calculateOrderEstimate = async (req, res, next) => {
       });
     }
 
-    if (isStrictMoqEnabled() && quantity < product.min_order) {
+    const effectiveColorCount =
+      color_breakdown && Object.keys(color_breakdown).length > 0
+        ? Object.keys(color_breakdown).length
+        : color_count || 1;
+    const quantityPerColor = quantity / effectiveColorCount;
+
+    if (
+      isStrictMoqEnabled() &&
+      (quantity < product.min_order || quantityPerColor < product.min_order)
+    ) {
       return res.status(400).json({
         status: 'error',
         message: 'Validasi input gagal',
@@ -74,15 +89,24 @@ const calculateOrderEstimate = async (req, res, next) => {
     const quoteInput = {
       productId: product.slug,
       fabricId: fabric.code,
-      quantity
+      quantity,
+      serviceType: service_type,
+      materialProvider: material_provider,
+      colorCount: effectiveColorCount,
+      useEmbroidery: use_embroidery,
+      embroideryDesignCount: embroidery_design_count
     };
+    if (color_breakdown && Object.keys(color_breakdown).length > 0) {
+      quoteInput.colorBreakdown = color_breakdown;
+    }
     if (
+      (!product.pricing_options || product.pricing_options.length === 0) &&
       product.fabric_prices &&
       typeof product.fabric_prices === 'object' &&
       Object.keys(product.fabric_prices).length > 0
     ) {
-      // Harga dari pricing_rules live (jika ada) mengalahkan harga statis
-      // catalog.js. calculateQuote tetap backward compatible tanpa override.
+      // Override harga hanya untuk produk non-DS (tanpa pricing_options);
+      // produk DS selalu memakai rentang tarif pricing_rules live.
       quoteInput.fabricPricesOverride = product.fabric_prices;
     }
     if (
@@ -97,8 +121,14 @@ const calculateOrderEstimate = async (req, res, next) => {
     const quote = calculateQuote(quoteInput);
 
     const estimatedTotal = quote.totalPrice;
+    const estimatedTotalMin = quote.totalPriceMin;
+    const estimatedTotalMax = quote.totalPriceMax;
     const estimatedWorkDays = `${quote.estimatedDaysMin}-${quote.estimatedDaysMax} hari kerja`;
     const normalizedColor = typeof color === 'string' ? color.trim() : '';
+    const totalEstimateText =
+      estimatedTotalMin !== estimatedTotalMax
+        ? `Rp ${formatRupiah(estimatedTotalMin)} – Rp ${formatRupiah(estimatedTotalMax)}`
+        : `Rp ${formatRupiah(estimatedTotal)}`;
 
     const formatted_message = [
       'Halo KEN KONVEKSI, saya ingin berkonsultasi & mengajukan estimasi pesanan kustom dari Web Katalog:',
@@ -106,17 +136,31 @@ const calculateOrderEstimate = async (req, res, next) => {
       `*Nama Pemesan:* ${customer_name}`,
       `*Instansi/Brand:* ${organization_name || '-'}`,
       `*Kategori Produk:* ${product.name}`,
+      `*Kode Produk:* ${product.product_code || product.slug}`,
       `*Pilihan Bahan:* ${fabric.name}`,
+      `*Layanan:* ${quote.serviceTypeLabel}`,
+      `*Penyedia Bahan:* ${quote.materialProviderLabel}`,
       ...(normalizedColor ? [`*Warna Kain:* ${normalizedColor}`] : []),
-      `*Jumlah Pesanan:* ${quantity} pcs`,
+      `*Jumlah Pesanan:* ${quantity} pcs${
+        quote.colorCount > 1 ? ` (${quote.colorCount} warna)` : ''
+      }`,
       ...(quote.sizeBreakdownSummary
         ? [`*Rincian Ukuran:* ${quote.sizeBreakdownSummary}`]
         : []),
+      ...(quote.embroidery.enabled
+        ? [
+            `*Bordir:* ${quote.embroidery.designCount} desain (jasa Rp ${formatRupiah(
+              quote.embroidery.serviceTotal
+            )}, file Rp ${formatRupiah(quote.embroidery.fileTotal)})`
+          ]
+        : []),
       `*Detail Tambahan:* ${notes || 'Tidak ada catatan tambahan'}`,
       '',
-      `*Estimasi Total:* Rp ${formatRupiah(estimatedTotal)}`,
+      `*Estimasi Total:* ${totalEstimateText}`,
       `*Estimasi DP (50%):* Rp ${formatRupiah(quote.dpAmount)}`,
-      `*Diskon Volume:* ${quote.discountPercent}% (Rp ${formatRupiah(quote.discountAmount)})`,
+      `*Status Harga:* ${quote.pricingStatusLabel}${
+        quote.requiresConfirmation ? ` (${quote.pricingNote})` : ''
+      }`,
       `*Estimasi Pengerjaan:* ${estimatedWorkDays}`,
       '*(Catatan: Harga final menunggu konfirmasi desain & detail produksi dari tim KEN KONVEKSI)*',
       '',
@@ -132,10 +176,18 @@ const calculateOrderEstimate = async (req, res, next) => {
       data: {
         unit_price_estimate: quote.averageUnitPrice,
         unit_base_price: quote.unitBasePrice,
-        estimated_min: estimatedTotal,
-        estimated_max: estimatedTotal,
+        unit_base_price_min: quote.unitBasePriceMin,
+        unit_base_price_max: quote.unitBasePriceMax,
+        estimated_min: estimatedTotalMin,
+        estimated_max: estimatedTotalMax,
         estimated_total: estimatedTotal,
         estimated_work_days: estimatedWorkDays,
+        service_type: quote.serviceType,
+        material_provider: quote.materialProvider,
+        pricing_status: quote.pricingStatus,
+        pricing_note: quote.pricingNote,
+        pricing_rule_code: quote.pricingRuleCode,
+        requires_confirmation: quote.requiresConfirmation,
         formatted_message,
         whatsapp_url,
         quote

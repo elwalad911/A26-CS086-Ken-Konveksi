@@ -1,5 +1,5 @@
-import { ArrowRight, ImageOff } from 'lucide-react'
-import { Container, Doodle, Eyebrow, Heading } from './ui'
+import { ArrowRight } from 'lucide-react'
+import { Container, Doodle, Eyebrow, Heading, SafeImage } from './ui'
 import { useCatalog } from '../context/CatalogContext'
 
 export default function Categories({ onStart }) {
@@ -28,19 +28,12 @@ export default function Categories({ onStart }) {
             : categories.map((category) => (
                 <article key={category.name} className="border border-ink bg-surface">
                   <div className="relative h-[400px] overflow-hidden bg-rule">
-                    {category.img ? (
-                      <img
-                        src={'/images/' + category.img}
-                        alt={category.name}
-                        loading="lazy"
-                        className="h-full w-full object-cover object-top"
-                      />
-                    ) : (
-                      <div className="flex h-full flex-col items-center justify-center gap-3 bg-paper px-6 text-center text-muted" role="img" aria-label={'Foto kategori ' + category.name + ' belum tersedia'}>
-                        <ImageOff size={28} strokeWidth={1.25} />
-                        <span className="font-mono text-[9px] uppercase tracking-wider">Foto kategori belum tersedia</span>
-                      </div>
-                    )}
+                    <SafeImage
+                      src={category.img}
+                      alt={category.name}
+                      loading="lazy"
+                      className="h-full w-full object-cover object-top"
+                    />
                     <span className="absolute left-3 top-3 bg-ink px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-surface">
                       {category.models} model
                     </span>

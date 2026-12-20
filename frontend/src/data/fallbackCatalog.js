@@ -33,32 +33,110 @@ export const CATEGORY_TEXT = {
   Totebag: 'Goodiebag dan tas kanvas custom',
 }
 
-const CATEGORY_IMAGES = {
-  Kaos: 'kaos.jpg',
-  Polo: 'polo.jpg',
+const PLACEHOLDER_IMAGE_RE = /(?:placehold\.co|via\.placeholder\.com)/i
+const SIMPLE_IMAGE_FILE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(?:jpe?g|png|webp|gif|svg|avif)$/i
+
+function getBasePath() {
+  const env = import.meta.env || {}
+  const rawBase = env.BASE_URL || '/'
+  return rawBase.endsWith('/') ? rawBase : `${rawBase}/`
+}
+
+export function isUsableImageUrl(value) {
+  if (typeof value !== 'string') return false
+  const url = value.trim()
+  if (!url) return false
+  if (PLACEHOLDER_IMAGE_RE.test(url)) return false
+  if (/\s/.test(url)) return false
+
+  if (/^https?:\/\//i.test(url)) {
+    try {
+      const parsed = new URL(url)
+      return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && Boolean(parsed.hostname)
+    } catch {
+      return false
+    }
+  }
+
+  // Tolak scheme lain (data:, javascript:, blob:, file:, dll.).
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return false
+  if (url.includes('..')) return false
+
+  if (url.startsWith('/')) return !url.startsWith('//') && url.length > 1
+  if (url.startsWith('./')) return url.length > 2
+  if (url.startsWith('images/')) return url.length > 'images/'.length
+  return SIMPLE_IMAGE_FILE_RE.test(url)
+}
+
+export function normalizeLocalImageUrl(filenameOrPath) {
+  if (!filenameOrPath) return null
+  const value = String(filenameOrPath).trim()
+  if (!value) return null
+  if (/^https?:\/\//i.test(value)) return value
+  if (value.startsWith('/')) return value
+
+  const base = getBasePath()
+  if (value.startsWith('./images/')) {
+    const rest = value.slice('./images/'.length).replace(/^\/+/, '')
+    return rest ? `${base}images/${rest}` : null
+  }
+  if (value.startsWith('images/')) {
+    const rest = value.slice('images/'.length).replace(/^\/+/, '')
+    return rest ? `${base}images/${rest}` : null
+  }
+  if (value.startsWith('./')) {
+    const rest = value.slice(2)
+    return rest ? `${base}images/${rest}` : null
+  }
+  return `${base}images/${value.replace(/^\/+/, '')}`
+}
+
+export const CATEGORY_IMAGES = {
   Kemeja: 'shirt-white.jpg',
   Jaket: 'hoodie.jpg',
-  Seragam: 'seragam.jpg',
-  Totebag: 'totebag.jpg',
+  Kaos: null,
+  Polo: null,
+  Seragam: null,
+  Totebag: null,
 }
 
-const PRODUCT_IMAGES = {
-  'kaos-oblong': 'kaos.jpg',
-  'polo-shirt': 'polo.jpg',
-  'kemeja-pdh': 'shirt-white.jpg',
-  'kemeja-pdl': 'shirt-black.jpg',
+export const PRODUCT_IMAGES = {
+  'kaos-oblong': null,
+  'polo-shirt': null,
+  'kemeja-pdh': 'shirt-black.jpg',
+  'kemeja-pdl': 'shirt-white.jpg',
   hoodie: 'hoodie.jpg',
-  'jaket-varsity': 'windbreaker.jpg',
-  'jersey-printing': 'seragam.jpg',
-  'almamater-wearpack': 'seragam.jpg',
-  totebag: 'totebag.jpg',
+  'jaket-varsity': null,
+  'jersey-printing': null,
+  'almamater-wearpack': null,
+  totebag: null,
 }
 
-export const productImage = (slug, categoryLabel) =>
-  PRODUCT_IMAGES[slug] || CATEGORY_IMAGES[categoryLabel] || 'shirt-white.jpg'
+export function resolveProductImage(product) {
+  const remote = product?.image_url
+  if (isUsableImageUrl(remote)) return normalizeLocalImageUrl(remote.trim())
 
-export const categoryImage = (categoryLabel) =>
-  CATEGORY_IMAGES[categoryLabel] || 'shirt-white.jpg'
+  const local = product?.slug ? PRODUCT_IMAGES[product.slug] : null
+  return local ? normalizeLocalImageUrl(local) : null
+}
+
+export function resolveCategoryImage(categoryOrLabel) {
+  const isObject = categoryOrLabel !== null && typeof categoryOrLabel === 'object'
+  if (isObject && isUsableImageUrl(categoryOrLabel.image_url)) {
+    return normalizeLocalImageUrl(categoryOrLabel.image_url.trim())
+  }
+
+  const rawLabel = isObject
+    ? categoryOrLabel.label ?? categoryOrLabel.name ?? categoryOrLabel.cat ?? categoryOrLabel.category ?? ''
+    : categoryOrLabel ?? ''
+  let label = String(rawLabel)
+  if (!CATEGORY_IMAGES[label] && CATEGORY_LABELS[label.toLowerCase()]) {
+    label = CATEGORY_LABELS[label.toLowerCase()]
+  }
+
+  const local = CATEGORY_IMAGES[label]
+  return local ? normalizeLocalImageUrl(local) : null
+}
 
 // Harga per pcs mengikuti tarif historis di backend/src/data/catalog.js.
 export const FALLBACK_PRODUCTS = [
@@ -296,7 +374,17 @@ export const FALLBACK_PRODUCTS = [
       'Opsi tambahan resleting, kancing magnet, dan saku dalam',
     ],
   },
-]
+].map((product) => ({
+  ...product,
+  img: resolveProductImage(product),
+}))
+
+export const FALLBACK_CATEGORIES = CATEGORY_ORDER.map((label) => ({
+  name: label,
+  label,
+  text: CATEGORY_TEXT[label] ?? '',
+  img: resolveCategoryImage(label),
+}))
 
 export const FALLBACK_FABRICS = [
   {

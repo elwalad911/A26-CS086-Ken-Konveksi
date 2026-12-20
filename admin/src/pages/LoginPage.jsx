@@ -41,14 +41,14 @@ export default function LoginPage({ next = "/" }) {
             <b className="block font-serif text-2xl font-normal leading-none">
               Ken Konveksi
             </b>
-            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-subtle">
+            <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-white/70">
               Admin Panel
             </span>
           </div>
         </div>
 
         <div className="relative z-10 mt-auto max-w-[32rem]">
-          <Eyebrow className="!text-subtle">Khusus Owner &amp; admin</Eyebrow>
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-white/70">Khusus Owner &amp; admin</p>
           <Heading
             as="h1"
             size="text-[clamp(44px,4.6vw,68px)]"
@@ -169,12 +169,22 @@ export default function LoginPage({ next = "/" }) {
             </Btn>
           </form>
 
-          <a
-            href={CONFIG.websiteUrl}
-            className="mt-8 inline-flex items-center gap-2 text-[13px] text-muted hover:text-ink"
-          >
-            <ArrowLeft size={15} /> Kembali ke website
-          </a>
+          {CONFIG.websiteUrl ? (
+            <a
+              href={CONFIG.websiteUrl}
+              className="mt-8 inline-flex items-center gap-2 text-[13px] text-muted hover:text-ink"
+            >
+              <ArrowLeft size={15} /> Kembali ke website
+            </a>
+          ) : (
+            <span
+              aria-disabled="true"
+              title="Tautan website belum diatur. Isi VITE_WEBSITE_URL saat build admin."
+              className="mt-8 inline-flex cursor-not-allowed items-center gap-2 text-[13px] text-muted"
+            >
+              <ArrowLeft size={15} /> Kembali ke website
+            </span>
+          )}
         </div>
       </section>
     </div>

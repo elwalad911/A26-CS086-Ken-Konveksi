@@ -2,14 +2,14 @@
    Penyimpanan data khusus admin (localStorage):
    - orders  : pesanan yang dicatat admin (backend belum punya endpoint pesanan)
    - drafts  : usulan produk baru sebelum dimasukkan ke backend/src/data/catalog.js
-   - works   : foto hasil produksi (Our Work)
+   Portofolio TIDAK disimpan di sini — selalu lewat API /admin/portfolio.
    Katalog & bahan TIDAK disimpan di sini — selalu dari API backend.
    Bila nanti backend menyediakan endpoint, cukup ubah read/write di file ini.
    ========================================================= */
 import { useSyncExternalStore } from 'react'
 import { CONFIG } from './config'
 
-const COLLECTIONS = ['orders', 'drafts', 'works']
+const COLLECTIONS = ['orders', 'drafts']
 const key = (n) => CONFIG.storagePrefix + n
 const listeners = new Set()
 const cache = {}

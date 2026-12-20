@@ -24,7 +24,13 @@ const {
 } = require('../ml');
 const { joiToAiSchema } = require('./schema');
 
-const PRODUCT_IDS = Object.keys(KONVEKSI_PRODUCTS);
+const PRODUCT_IDS = [
+  ...Object.keys(KONVEKSI_PRODUCTS),
+  ...Object.values(KONVEKSI_PRODUCTS).flatMap((product) => [
+    product.product_code,
+    product.product_code.toLowerCase()
+  ])
+];
 const FABRIC_IDS = Object.keys(KONVEKSI_FABRICS);
 const PRINT_METHOD_IDS = Object.keys(PRINT_METHODS);
 
@@ -102,9 +108,12 @@ function buildProductDetailPayload(product) {
 
   return {
     id: product.id,
+    productCode: product.product_code,
     slug: product.slug,
     name: product.name,
     category: product.category,
+    model: product.model,
+    material: product.material,
     description: product.description,
     basePrice: product.base_price,
     formattedBasePrice:
@@ -114,6 +123,9 @@ function buildProductDetailPayload(product) {
     minOrder,
     moq: Number(product.moq ?? minOrder),
     estimatedWorkDays: `${product.estimated_days_min}–${product.estimated_days_max} hari kerja`,
+    serviceTypes: product.service_types ?? [],
+    pricingOptions: product.pricing_options ?? product.pricingOptions ?? [],
+    pricingStatus: product.pricing_status ?? null,
     supportsLongSleeve: Boolean(product.supports_long_sleeve),
     longSleeveSurcharge: product.long_sleeve_surcharge ?? 0,
     supportsZipper: Boolean(product.supports_zipper),
@@ -193,7 +205,7 @@ function createAiTools(storedOrderDraft, deps = {}) {
             .min(1)
             .required()
             .description(
-              "Slug, alias, atau nama produk apa pun di katalog aktif (termasuk produk baru/kustom, contoh: 'kaos-oblong', 'polo-shirt', 'kemeja-pdl', 'produk-test', atau nama seperti 'Produk test' / 'Kemeja PDL')."
+              "Kode produk, slug, alias, atau nama produk (contoh: 'PR016', 'celana-twill-boardshort', 'kemeja-american-drill-pdh', 'jaket-fleece-hoodie', atau nama seperti 'Boardshort – Twill')."
             )
         })
       ),
@@ -230,11 +242,11 @@ function createAiTools(storedOrderDraft, deps = {}) {
 
     getKonveksiCatalog: tool({
       description:
-        'Ambil katalog terstruktur konveksi berisi daftar lengkap produk (kaos, polo, kemeja PDH/PDL, hoodie, jaket, jersey, almamater/wearpack, totebag), pilihan bahan kain, jenis sablon/bordir, diskon kuantitas, dan size chart.',
+        'Ambil katalog terstruktur konveksi berisi daftar lengkap produk DS (celana, jaket, kemeja), pilihan bahan kain, aturan harga per layanan/penyedia bahan, tarif bordir, dan FAQ.',
       inputSchema: joiToAiSchema(
         Joi.object({
           categoryFilter: optionalString(
-            "Opsional: kata kunci produk atau kategori (mis. 'kaos', 'kemeja', 'jaket', 'jersey', 'bahan')."
+            "Opsional: kata kunci produk, kategori, atau bahan (mis. 'celana', 'jaket', 'kemeja', 'fleece', 'twill')."
           )
         })
       ),
@@ -278,20 +290,10 @@ function createAiTools(storedOrderDraft, deps = {}) {
             .required()
             .description('Jumlah pesanan dalam pcs.'),
           productCategory: Joi.string()
-            .valid(
-              'Celana',
-              'Jaket',
-              'Kemeja',
-              'Bordir',
-              'Kaos',
-              'Polo',
-              'Seragam',
-              'Totebag',
-              'Semua'
-            )
+            .valid('Celana', 'Jaket', 'Kemeja', 'Bordir', 'Semua')
             .required()
             .description(
-              "Kategori produk (gunakan 'Celana', 'Jaket', 'Kemeja', 'Bordir', 'Kaos', 'Polo', 'Seragam', 'Totebag', atau 'Semua' jika pelanggan belum spesifik)."
+              "Kategori produk (gunakan 'Celana', 'Jaket', 'Kemeja', 'Bordir', atau 'Semua' jika pelanggan belum spesifik)."
             ),
           serviceType: Joi.string()
             .valid(...ML_SERVICE_TYPES)
@@ -342,18 +344,20 @@ function createAiTools(storedOrderDraft, deps = {}) {
 
     calculateKonveksiQuote: tool({
       description:
-        'Hitung estimasi biaya pemesanan konveksi secara presisi berdasarkan jenis produk, bahan kain, jumlah pesanan, metode sablon/bordir, lengan panjang, ukuran jumbo (XXL/3XL/4XL), serta estimasi DP 50% dan waktu produksi.',
+        'Hitung estimasi biaya pemesanan konveksi sesuai dataset DS: tarif produk per layanan (produksi/stok/ongkos proses) dan penyedia bahan, rentang harga min–maks, MOQ 12 pcs per warna, tambahan bordir, estimasi DP 50%, dan waktu produksi.',
       inputSchema: joiToAiSchema(
         Joi.object({
           productId: Joi.string()
             .valid(...PRODUCT_IDS)
             .required()
-            .description('ID produk konveksi yang dipesan.'),
+            .description(
+              "Slug produk konveksi yang dipesan (contoh: 'celana-twill-boardshort', 'jaket-fleece-hoodie')."
+            ),
           fabricId: Joi.string()
             .valid(...FABRIC_IDS)
             .optional()
             .description(
-              'ID bahan kain yang dipilih (opsional, default bahan utama produk).'
+              'Kode bahan kain yang dipilih (opsional, default bahan produk).'
             ),
           quantity: Joi.number()
             .integer()
@@ -361,37 +365,60 @@ function createAiTools(storedOrderDraft, deps = {}) {
             .max(100000)
             .required()
             .description('Total jumlah pesanan dalam pcs.'),
+          serviceType: Joi.string()
+            .valid('produksi', 'stok', 'ongkos_proses')
+            .optional()
+            .description(
+              "Jenis layanan: 'produksi', 'stok', atau 'ongkos_proses'."
+            ),
+          materialProvider: Joi.string()
+            .valid('konveksi', 'pelanggan', 'tidak_tercatat')
+            .optional()
+            .description(
+              "Penyedia bahan: 'konveksi', 'pelanggan', atau 'tidak_tercatat'."
+            ),
+          colorCount: Joi.number()
+            .integer()
+            .min(1)
+            .max(100)
+            .optional()
+            .description(
+              'Jumlah warna dalam pesanan (untuk validasi MOQ 12 pcs per warna).'
+            ),
+          useEmbroidery: Joi.boolean()
+            .optional()
+            .description('True jika pesanan memakai jasa bordir.'),
+          embroideryDesignCount: Joi.number()
+            .integer()
+            .min(0)
+            .max(100)
+            .optional()
+            .description(
+              'Jumlah desain bordir berbeda (biaya file Rp35.000/desain untuk 1–100 pcs, gratis mulai 101 pcs).'
+            ),
           printMethod: Joi.string()
             .valid(...PRINT_METHOD_IDS)
             .optional()
-            .description('Metode sablon atau bordir yang digunakan.'),
+            .description('Metode cetak/bordir yang digunakan.'),
           extraDesignPoints: Joi.number()
             .integer()
             .min(0)
             .max(10)
             .optional()
-            .description(
-              'Jumlah titik sablon/bordir tambahan di luar sisi utama (+Rp 7.500/titik/pcs).'
-            ),
+            .description('Dipertahankan untuk kompatibilitas; tidak dipakai di dataset DS.'),
           longSleeve: Joi.boolean()
             .optional()
-            .description(
-              'True jika meminta varian lengan panjang untuk kaos, polo, kemeja, atau jersey.'
-            ),
+            .description('Dipertahankan untuk kompatibilitas kontrak.'),
           zipper: Joi.boolean()
             .optional()
-            .description(
-              'True jika memakai resleting (mis. zipper hoodie atau totebag beresleting).'
-            ),
+            .description('Dipertahankan untuk kompatibilitas kontrak.'),
           extraPocketOrReflector: Joi.boolean()
             .optional()
-            .description(
-              'True jika menambah saku khusus atau pita scotlight reflektif.'
-            ),
+            .description('Dipertahankan untuk kompatibilitas kontrak.'),
           sizeBreakdown: sizeBreakdownSchema
             .optional()
             .description(
-              'Rincian jumlah per ukuran untuk menghitung biaya tambahan ukuran jumbo (XXL/3XL/4XL).'
+              'Rincian jumlah per ukuran (divalidasi terhadap total jumlah pesanan).'
             )
         })
       ),
@@ -426,17 +453,17 @@ function createAiTools(storedOrderDraft, deps = {}) {
             .valid(...PRODUCT_IDS)
             .optional()
             .description(
-              'ID produk jika diketahui agar harga bisa dihitung otomatis bila belum ada estimasi.'
+              'Slug produk jika diketahui agar harga bisa dihitung otomatis bila belum ada estimasi.'
             ),
           productName: optionalString(
-            'Nama produk yang dipesan (mis. Kaos Oblong / Kemeja PDH).'
+            'Nama produk yang dipesan (mis. Boardshort – Twill, Kemeja PDH – American drill).'
           ),
           fabricId: Joi.string()
             .valid(...FABRIC_IDS)
             .optional()
             .description('ID bahan kain jika diketahui.'),
           fabricName: optionalString(
-            'Nama bahan kain (mis. Cotton Combed 24s, American Drill).'
+            'Nama bahan kain (mis. Twill, American drill, Fleece).'
           ),
           color: optionalString(
             'Warna kain yang diinginkan (mis. Hitam Jetblack, Navy).'
@@ -457,7 +484,7 @@ function createAiTools(storedOrderDraft, deps = {}) {
             .optional()
             .description('ID metode sablon/bordir jika diketahui.'),
           printMethod: optionalString(
-            'Nama metode sablon/bordir (mis. Sablon DTF Full Color, Bordir Komputer).'
+            'Nama metode cetak/bordir (mis. Bordir Komputer).'
           ),
           designNotes: optionalString(
             'Detail posisi & keterangan desain (mis. Logo dada kiri 8cm + tulisan punggung).'
@@ -506,10 +533,7 @@ function createAiTools(storedOrderDraft, deps = {}) {
             fabricId: input.fabricId,
             quantity: resolvedQuantity,
             printMethod: input.printMethodId,
-            longSleeve: input.longSleeve,
-            zipper: input.zipper,
-            extraPocketOrReflector: input.extraPocketOrReflector,
-            sizeBreakdown: input.sizeBreakdown
+            useEmbroidery: Boolean(input.printMethodId === 'bordir-standar')
           });
           estimatedTotal = autoQuote.totalPrice;
           estimatedDp = autoQuote.dpAmount;

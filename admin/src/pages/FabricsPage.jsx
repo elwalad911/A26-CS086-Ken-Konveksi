@@ -50,13 +50,13 @@ export default function FabricsPage() {
             <tbody className="divide-y divide-rule align-top">
               {rows.map((f) => (
                 <tr key={f.code} className="hover:bg-paper">
-                  <td className="px-4 py-3.5"><b className="text-[13px]">{f.name}</b><div className="font-mono text-[10px] text-muted">{f.code}</div></td>
+                  <td className="px-4 py-3.5"><b className="text-[13px]">{f.name}</b><div className="font-mono text-[11px] text-muted">{f.code}</div></td>
                   <td className="whitespace-nowrap px-4 py-3.5 text-[12px]">{f.thickness || '-'}</td>
                   <td className="max-w-[34ch] px-4 py-3.5 text-[12px] text-muted">{f.characteristics || '-'}</td>
                   <td className="px-4 py-3.5">
                     <div className="flex flex-wrap gap-1">
                       {(f.category_suitability || []).map((c) => (
-                        <span key={c} className="border border-ink px-1.5 py-0.5 font-mono text-[9px] uppercase">{CATEGORY_LABELS[c] ?? c}</span>
+                        <span key={c} className="border border-ink px-1.5 py-0.5 font-mono text-[11px] uppercase">{CATEGORY_LABELS[c] ?? c}</span>
                       ))}
                     </div>
                   </td>

@@ -26,7 +26,8 @@ const NAV = [
   { to: '/products', icon: Package, label: 'Produk' },
   { to: '/products/new', icon: PackagePlus, label: 'Tambah Produk' },
   { to: '/fabrics', icon: Layers, label: 'Bahan' },
-  { to: '/our-work', icon: Images, label: 'Our Work' },
+  { sep: 'Portofolio' },
+  { to: '/portfolio', icon: Images, label: 'Portofolio' },
   { sep: 'Analitik' },
   { to: '/analytics', icon: ChartLine, label: 'Analisis Usaha' },
 ]
@@ -49,14 +50,14 @@ function Sidebar({ path, open, onClose }) {
         <Logo size={44} />
         <div>
           <b className="block font-serif text-2xl font-normal leading-none">Ken Konveksi</b>
-          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-subtle">Admin Panel</span>
+          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-white/70">Admin Panel</span>
         </div>
       </Link>
 
       <nav className="grid gap-0.5 px-3 py-4" aria-label="Menu admin">
         {NAV.map((n, i) =>
           n.sep ? (
-            <p key={i} className="px-3 pb-1.5 pt-4 font-mono text-[10px] uppercase tracking-[0.12em] text-muted">{n.sep}</p>
+            <p key={i} className="px-3 pb-1.5 pt-4 font-mono text-[11px] uppercase tracking-[0.12em] text-white/70">{n.sep}</p>
           ) : (
             <Link
               key={n.to}
@@ -70,7 +71,7 @@ function Sidebar({ path, open, onClose }) {
               <n.icon size={17} strokeWidth={1.6} />
               <span>{n.label}</span>
               {n.badge && waiting > 0 && (
-                <span className={`ml-auto px-1.5 py-0.5 font-mono text-[10px] ${isActive(n.to, path) ? 'bg-ink text-surface' : 'bg-white/15 text-white'}`}>
+                <span className={`ml-auto px-1.5 py-0.5 font-mono text-[11px] ${isActive(n.to, path) ? 'bg-ink text-surface' : 'bg-white/15 text-white'}`}>
                   {waiting}
                 </span>
               )}
@@ -80,13 +81,23 @@ function Sidebar({ path, open, onClose }) {
       </nav>
 
       <div className="mt-auto grid gap-3 border-t border-white/15 px-6 py-5">
-        <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-subtle">
-          <span className={`size-2 ${status === 'online' ? 'bg-[#3fae6b]' : status === 'offline' ? 'bg-bad' : 'bg-subtle'}`} />
+        <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-white/70">
+          <span className={`size-2 ${status === 'online' ? 'bg-[#3fae6b]' : status === 'offline' ? 'bg-bad' : 'bg-white/70'}`} />
           Backend {status === 'online' ? 'terhubung' : status === 'offline' ? 'offline' : 'memeriksa…'}
         </p>
-        <a href={CONFIG.websiteUrl} className="flex items-center gap-2 text-[13px] text-rule hover:text-white">
-          <ArrowLeft size={15} /> Lihat website
-        </a>
+        {CONFIG.websiteUrl ? (
+          <a href={CONFIG.websiteUrl} target="_blank" rel="noopener" className="flex items-center gap-2 text-[13px] text-rule hover:text-white">
+            <ArrowLeft size={15} /> Lihat website
+          </a>
+        ) : (
+          <span
+            aria-disabled="true"
+            title="Tautan website belum diatur. Isi VITE_WEBSITE_URL saat build admin."
+            className="flex cursor-not-allowed items-center gap-2 text-[13px] text-white/70"
+          >
+            <ArrowLeft size={15} /> Lihat website
+          </span>
+        )}
       </div>
     </aside>
   )
@@ -113,7 +124,7 @@ export function UserMenu() {
         <span className="grid size-8 place-items-center bg-ink font-mono text-[12px] text-surface">{name[0]?.toUpperCase()}</span>
         <span>
           <b className="block text-[13px] leading-tight">{name}</b>
-          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted">Ken Konveksi</span>
+          <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">Ken Konveksi</span>
         </span>
         <ChevronDown size={14} className={`text-muted transition ${open ? 'rotate-180' : ''}`} />
       </button>

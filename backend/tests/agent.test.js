@@ -215,16 +215,16 @@ describe('AI Tools', () => {
     });
 
     const incomplete = await tools.prepareKonveksiOrder.execute({
-      productId: 'polo-shirt',
-      productName: 'Polo Shirt',
+      productId: 'celana-canvas-carpenter',
+      productName: 'Carpenter – Canvas',
       quantity: 25
     });
     expect(incomplete.readyToSend).toBe(false);
     expect(incomplete.missingFields).toContain('Alamat Pengiriman Lengkap');
 
     const complete = await tools.prepareKonveksiOrder.execute({
-      productId: 'polo-shirt',
-      productName: 'Polo Shirt',
+      productId: 'celana-canvas-carpenter',
+      productName: 'Carpenter – Canvas',
       quantity: 25,
       sizeBreakdownText: 'M: 10, L: 15',
       shippingAddress: 'Jl. Asia Afrika No. 88, Bandung'
@@ -256,7 +256,7 @@ describe('AI Tools', () => {
 
     const quoteSchema = asSchema(tools.calculateKonveksiQuote.inputSchema);
     const validQuote = await quoteSchema.validate({
-      productId: 'kaos-oblong',
+      productId: 'PR017',
       quantity: 30
     });
     expect(validQuote.success).toBe(true);
@@ -291,68 +291,58 @@ describe('AI Tools', () => {
   });
 
   it('fetches product details by slug or name via getProductDetail and reports unavailable products cleanly', async () => {
+    const mockProduct = {
+      id: 17,
+      product_code: 'PR017',
+      slug: 'kemeja-cotton-poplin-lengan-pendek',
+      name: 'Lengan Pendek – Cotton Poplin',
+      category: 'kemeja',
+      model: 'Lengan Pendek',
+      material: 'Cotton Poplin',
+      material_code: 'cotton-poplin',
+      drive_file_id: 'drive-test-pr017',
+      description: 'Kemeja lengan pendek bahan cotton poplin.',
+      base_price: 100000,
+      min_order: 12,
+      moq: 12,
+      estimated_days_min: 14,
+      estimated_days_max: 21,
+      supports_long_sleeve: false,
+      long_sleeve_surcharge: 0,
+      supports_zipper: false,
+      default_print_method: 'polos',
+      service_types: ['produksi', 'stok'],
+      compatible_fabrics: ['cotton-poplin', 'twill'],
+      fabric_prices: { 'cotton-poplin': 100000, twill: 135000 },
+      recommended_fabrics: ['Cotton Poplin', 'Twill'],
+      highlights: ['Kerah rapi', 'Bahan adem'],
+      aliases: ['pr017']
+    };
+
     const tools = createAiTools(null, {
       catalogRepository: {
         getProductBySlug: async (slug) =>
-          slug === 'kemeja-pdl'
-            ? {
-                id: 4,
-                slug: 'kemeja-pdl',
-                name: 'Kemeja PDL / Lapangan',
-                category: 'kemeja',
-                description: 'Kemeja lapangan kuat.',
-                base_price: 125000,
-                min_order: 12,
-                moq: 12,
-                estimated_days_min: 14,
-                estimated_days_max: 18,
-                supports_long_sleeve: true,
-                long_sleeve_surcharge: 12000,
-                supports_zipper: false,
-                default_print_method: 'bordir-standar',
-                compatible_fabrics: ['ripstop', 'american-drill'],
-                fabric_prices: { ripstop: 135000, 'american-drill': 125000 },
-                recommended_fabrics: ['Ripstop Kotak-Kotak', 'American Drill 1919'],
-                highlights: ['Dua saku dada bertutup'],
-                aliases: ['kemeja-pdl-lapangan']
-              }
-            : null,
-        getProducts: async () => [
-          {
-            id: 4,
-            slug: 'kemeja-pdl',
-            name: 'Kemeja PDL / Lapangan',
-            category: 'kemeja',
-            description: 'Kemeja lapangan kuat.',
-            base_price: 125000,
-            min_order: 12,
-            moq: 12,
-            estimated_days_min: 14,
-            estimated_days_max: 18,
-            supports_long_sleeve: true,
-            long_sleeve_surcharge: 12000,
-            supports_zipper: false,
-            default_print_method: 'bordir-standar',
-            compatible_fabrics: ['ripstop', 'american-drill'],
-            fabric_prices: { ripstop: 135000, 'american-drill': 125000 },
-            recommended_fabrics: ['Ripstop Kotak-Kotak', 'American Drill 1919'],
-            highlights: ['Dua saku dada bertutup'],
-            aliases: ['kemeja-pdl-lapangan']
-          }
-        ]
+          slug === 'kemeja-cotton-poplin-lengan-pendek' ? mockProduct : null,
+        getProducts: async () => [mockProduct]
       }
     });
 
-    const bySlug = await tools.getProductDetail.execute({ productQuery: 'kemeja-pdl' });
+    const bySlug = await tools.getProductDetail.execute({
+      productQuery: 'kemeja-cotton-poplin-lengan-pendek'
+    });
     expect(bySlug.found).toBe(true);
-    expect(bySlug.product.slug).toBe('kemeja-pdl');
+    expect(bySlug.product.slug).toBe('kemeja-cotton-poplin-lengan-pendek');
+    expect(bySlug.product.productCode).toBe('PR017');
     expect(bySlug.product.minOrder).toBe(12);
     expect(bySlug.product.compatibleFabrics).toHaveLength(2);
-    expect(bySlug.product.compatibleFabrics[0].unitPrice).toBe(135000);
+    expect(bySlug.product.compatibleFabrics[0].code).toBe('cotton-poplin');
+    expect(bySlug.product.compatibleFabrics[0].unitPrice).toBe(100000);
 
-    const byName = await tools.getProductDetail.execute({ productQuery: 'Kemeja PDL' });
+    const byName = await tools.getProductDetail.execute({
+      productQuery: 'Cotton Poplin'
+    });
     expect(byName.found).toBe(true);
-    expect(byName.product.slug).toBe('kemeja-pdl');
+    expect(byName.product.slug).toBe('kemeja-cotton-poplin-lengan-pendek');
 
     const missing = await tools.getProductDetail.execute({ productQuery: 'Sepatu Kulit' });
     expect(missing.found).toBe(false);
@@ -542,18 +532,18 @@ describe('Agent Runner & Express HTTP Endpoints', () => {
       messages: [{ id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Halo!' }] }],
       deps: {
         generateText: async () => ({
-          text: 'Halo! Estimasi 50 pcs Kaos Combed 24s sekitar Rp 3.075.000.',
+          text: 'Halo! Estimasi 24 pcs Kemeja Lengan Pendek Cotton Poplin sekitar Rp 2.640.000.',
           steps: [
             {
               toolResults: [
                 {
                   toolCallId: 'tc1',
                   toolName: 'calculateKonveksiQuote',
-                  input: { productId: 'kaos-oblong', quantity: 50 },
+                  input: { productId: 'PR017', quantity: 24 },
                   output: {
-                    productId: 'kaos-oblong',
-                    fabricId: 'combed-24s',
-                    totalPrice: 3075000
+                    productId: 'kemeja-cotton-poplin-lengan-pendek',
+                    fabricId: 'cotton-poplin',
+                    totalPrice: 2640000
                   }
                 }
               ]
@@ -564,8 +554,8 @@ describe('Agent Runner & Express HTTP Endpoints', () => {
     });
 
     expect(result.guardrailRejected).toBe(false);
-    expect(result.suggestedFabrics).toContain('combed-24s');
-    expect(result.quote.totalPrice).toBe(3075000);
+    expect(result.suggestedFabrics).toContain('cotton-poplin');
+    expect(result.quote.totalPrice).toBe(2640000);
     expect(result.memoryState.stats).toBeDefined();
   });
 
@@ -652,17 +642,17 @@ describe('Agent Runner & Express HTTP Endpoints', () => {
           output: {
             found: true,
             product: {
-              slug: 'kemeja-pdl',
-              compatibleFabrics: [{ code: 'ripstop' }, { code: 'american-drill' }]
+              slug: 'kemeja-american-drill-pdh',
+              compatibleFabrics: [{ code: 'twill' }, { code: 'american-drill' }]
             }
           }
         }
       ],
-      'Detail Kemeja PDL tersedia dengan bahan Ripstop.'
+      'Detail Kemeja PDH tersedia dengan bahan Twill.'
     );
     expect(artifacts.sources).toContain('konveksi_product_detail');
     expect(artifacts.suggestedFabrics).toEqual(
-      expect.arrayContaining(['ripstop', 'american-drill'])
+      expect.arrayContaining(['twill', 'american-drill'])
     );
   });
 

@@ -18,8 +18,8 @@ const FALLBACK_RESPONSE = {
   is_fallback: true,
   data: {
     reply:
-      'Asisten AI sedang memproses antrean tinggi. Sebagai panduan cepat: untuk kemeja lapangan gunakan **American/Nagata Drill**, untuk kaos distro gunakan **Cotton Combed 24s/30s**, dan untuk jaket gunakan **Taslan/Cotton Fleece**. Anda juga bisa langsung menghitung estimasi harga atau bertanya ke Owner via WhatsApp.',
-    suggested_fabrics: ['american-drill', 'cotton-combed-24s'],
+      'Asisten AI sedang memproses antrean tinggi. Sebagai panduan cepat: untuk kemeja gunakan **American drill**, untuk celana gunakan **Twill/Canvas/Denim**, dan untuk jaket gunakan **Fleece/Denim/Parachute**. Anda juga bisa langsung menghitung estimasi harga atau bertanya ke Owner via WhatsApp.',
+    suggested_fabrics: ['american-drill', 'twill', 'fleece'],
     sources: ['static_fallback']
   }
 };

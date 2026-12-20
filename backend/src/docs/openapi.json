@@ -42,6 +42,571 @@
     }
   ],
   "paths": {
+    "/api/v1/portfolio": {
+      "get": {
+        "tags": [
+          "Portofolio"
+        ],
+        "summary": "Daftar portofolio publik",
+        "description": "Mengembalikan item portofolio yang berstatus tayang (`is_published = true`), diurutkan `sort_order ASC, created_at DESC`. Mendukung filter `?category=` (case-insensitive).",
+        "operationId": "getPublicPortfolio",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "description": "Filter kategori portofolio (mis. Celana, Jaket, Kemeja).",
+            "schema": {
+              "type": "string",
+              "example": "Kemeja"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar portofolio publik.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "example": 1
+                          },
+                          "title": {
+                            "type": "string",
+                            "example": "Kemeja PDH Komunitas"
+                          },
+                          "slug": {
+                            "type": "string",
+                            "example": "kemeja-pdh-komunitas"
+                          },
+                          "category": {
+                            "type": "string",
+                            "example": "Kemeja"
+                          },
+                          "client_name": {
+                            "type": "string",
+                            "example": "Komunitas Sepeda Bali"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "quantity_pcs": {
+                            "type": "integer",
+                            "nullable": true,
+                            "example": 60
+                          },
+                          "material_name": {
+                            "type": "string",
+                            "example": "American drill"
+                          },
+                          "image_url": {
+                            "type": "string",
+                            "example": "https://example.supabase.co/storage/v1/object/public/portfolio-images/portfolio/contoh.jpg"
+                          },
+                          "is_published": {
+                            "type": "boolean",
+                            "example": true
+                          },
+                          "sort_order": {
+                            "type": "integer",
+                            "example": 0
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "status": "success",
+                  "data": [
+                    {
+                      "id": 1,
+                      "title": "Kemeja PDH Komunitas",
+                      "slug": "kemeja-pdh-komunitas",
+                      "category": "Kemeja",
+                      "client_name": "Komunitas Sepeda Bali",
+                      "description": "Produksi kemeja PDH bahan American drill dengan bordir logo dada kiri.",
+                      "quantity_pcs": 60,
+                      "material_name": "American drill",
+                      "image_url": "https://example.supabase.co/storage/v1/object/public/portfolio-images/portfolio/contoh.jpg",
+                      "is_published": true,
+                      "sort_order": 0,
+                      "created_at": "2026-12-20T00:00:00.000Z",
+                      "updated_at": "2026-12-20T00:00:00.000Z"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/portfolio": {
+      "get": {
+        "tags": [
+          "Portofolio"
+        ],
+        "summary": "Daftar seluruh portofolio (admin)",
+        "description": "Mengembalikan item portofolio tayang dan draft. Wajib autentikasi admin.",
+        "operationId": "getAdminPortfolio",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar portofolio admin.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": "success",
+                  "data": [
+                    {
+                      "id": 1,
+                      "title": "Kemeja PDH Komunitas",
+                      "slug": "kemeja-pdh-komunitas",
+                      "category": "Kemeja",
+                      "client_name": "Komunitas Sepeda Bali",
+                      "description": "Produksi kemeja PDH bahan American drill dengan bordir logo dada kiri.",
+                      "quantity_pcs": 60,
+                      "material_name": "American drill",
+                      "image_url": "https://example.supabase.co/storage/v1/object/public/portfolio-images/portfolio/contoh.jpg",
+                      "is_published": false,
+                      "sort_order": 0,
+                      "created_at": "2026-12-20T00:00:00.000Z",
+                      "updated_at": "2026-12-20T00:00:00.000Z"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentikasi diperlukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Portofolio"
+        ],
+        "summary": "Tambah item portofolio",
+        "operationId": "createPortfolioItem",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "title",
+                  "category"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "example": "Kemeja PDH Komunitas"
+                  },
+                  "slug": {
+                    "type": "string",
+                    "example": "kemeja-pdh-komunitas"
+                  },
+                  "category": {
+                    "type": "string",
+                    "example": "Kemeja"
+                  },
+                  "client_name": {
+                    "type": "string",
+                    "example": "Komunitas Sepeda Bali"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "quantity_pcs": {
+                    "type": "integer",
+                    "example": 60
+                  },
+                  "material_name": {
+                    "type": "string",
+                    "example": "American drill"
+                  },
+                  "image_url": {
+                    "type": "string"
+                  },
+                  "is_published": {
+                    "type": "boolean",
+                    "example": true
+                  },
+                  "sort_order": {
+                    "type": "integer",
+                    "example": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Item portofolio dibuat.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": "success",
+                  "data": {
+                    "id": 1,
+                    "title": "Kemeja PDH Komunitas",
+                    "slug": "kemeja-pdh-komunitas",
+                    "category": "Kemeja",
+                    "client_name": "Komunitas Sepeda Bali",
+                    "description": "Produksi kemeja PDH bahan American drill dengan bordir logo dada kiri.",
+                    "quantity_pcs": 60,
+                    "material_name": "American drill",
+                    "image_url": "https://example.supabase.co/storage/v1/object/public/portfolio-images/portfolio/contoh.jpg",
+                    "is_published": true,
+                    "sort_order": 0,
+                    "created_at": "2026-12-20T00:00:00.000Z",
+                    "updated_at": "2026-12-20T00:00:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi gagal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentikasi diperlukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/portfolio/upload": {
+      "post": {
+        "tags": [
+          "Portofolio"
+        ],
+        "summary": "Upload foto portofolio ke Supabase Storage",
+        "description": "Menerima binary body gambar JPEG/PNG/WebP maksimal 5 MB, memvalidasi MIME + magic bytes, lalu mengunggah ke bucket `portfolio-images`.",
+        "operationId": "uploadPortfolioImage",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Gambar berhasil diunggah.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": "success",
+                  "data": {
+                    "image_url": "https://example.supabase.co/storage/v1/object/public/portfolio-images/portfolio/contoh.jpg",
+                    "path": "portfolio/contoh.jpg"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "File tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentikasi diperlukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Ukuran melebihi 5 MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Supabase Storage belum dikonfigurasi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/portfolio/{id}": {
+      "put": {
+        "tags": [
+          "Portofolio"
+        ],
+        "summary": "Perbarui item portofolio",
+        "operationId": "updatePortfolioItem",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID item portofolio.",
+            "schema": {
+              "type": "integer",
+              "example": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "category": {
+                    "type": "string"
+                  },
+                  "is_published": {
+                    "type": "boolean"
+                  },
+                  "sort_order": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Item portofolio diperbarui.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": "success",
+                  "data": {
+                    "id": 1,
+                    "title": "Kemeja PDH Komunitas",
+                    "slug": "kemeja-pdh-komunitas",
+                    "category": "Kemeja",
+                    "client_name": "Komunitas Sepeda Bali",
+                    "description": "Produksi kemeja PDH bahan American drill dengan bordir logo dada kiri.",
+                    "quantity_pcs": 60,
+                    "material_name": "American drill",
+                    "image_url": "https://example.supabase.co/storage/v1/object/public/portfolio-images/portfolio/contoh.jpg",
+                    "is_published": true,
+                    "sort_order": 0,
+                    "created_at": "2026-12-20T00:00:00.000Z",
+                    "updated_at": "2026-12-20T00:00:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi gagal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentikasi diperlukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Portofolio"
+        ],
+        "summary": "Hapus item portofolio",
+        "operationId": "deletePortfolioItem",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID item portofolio.",
+            "schema": {
+              "type": "integer",
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Item portofolio dihapus.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": "success",
+                  "message": "Item portofolio berhasil dihapus",
+                  "data": {
+                    "id": 1,
+                    "title": "Kemeja PDH Komunitas",
+                    "slug": "kemeja-pdh-komunitas"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentikasi diperlukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/health": {
       "get": {
         "tags": ["Health"],
@@ -96,14 +661,14 @@
       "get": {
         "tags": ["Katalog"],
         "summary": "Daftar produk konveksi",
-        "description": "Mengembalikan seluruh produk dari katalog kanonik (`src/data/catalog.js`). Filter `category` bersifat case-insensitive dan mencocokkan kategori, slug, atau alias produk (mis. `kaos`, `polo`, `kemeja`, `jaket`, `seragam`, `totebag`, `kemeja-pdl`). Jika tidak ada produk yang cocok, endpoint tetap mengembalikan `200` dengan array kosong.",
+        "description": "Mengembalikan seluruh produk dari katalog kanonik (`src/data/catalog.js`, bersumber dataset DS). Filter `category` bersifat case-insensitive dan mencocokkan kategori (`celana`, `jaket`, `kemeja`), kode produk (`PR017`), slug, atau bahan. Jika tidak ada produk yang cocok, endpoint tetap mengembalikan `200` dengan array kosong.",
         "operationId": "getProducts",
         "parameters": [
           {
             "name": "category",
             "in": "query",
             "required": false,
-            "description": "Filter kategori produk (case-insensitive). Kategori kanonik: `kaos`, `polo`, `kemeja`, `jaket`, `seragam`, `totebag`. Nilai slug produk dan alias lama (mis. `kemeja-pdl`, `outerwear`, `sportswear`) juga diterima.",
+            "description": "Filter kategori produk (case-insensitive). Kategori kanonik dataset DS: `celana`, `jaket`, `kemeja`. Kode produk (`PR017`), slug produk (`kemeja-cotton-poplin-lengan-pendek`), dan nama bahan (`twill`, `fleece`) juga diterima.",
             "schema": {
               "type": "string",
               "example": "kemeja"
@@ -122,45 +687,86 @@
                   "status": "success",
                   "data": [
                     {
-                      "id": 1,
-                      "slug": "kaos-oblong",
-                      "name": "Kaos Oblong / T-Shirt",
-                      "category": "kaos",
-                      "description": "Kaos standar distro dengan jahitan rantai pundak dan opsi sablon DTF/plastisol tahan cuci.",
-                      "base_price": 50000,
+                      "id": 16,
+                      "product_code": "PR017",
+                      "slug": "kemeja-cotton-poplin-lengan-pendek",
+                      "name": "Lengan Pendek – Cotton Poplin",
+                      "category": "kemeja",
+                      "category_name": "Kemeja",
+                      "model": "Lengan Pendek",
+                      "material": "Cotton Poplin",
+                      "material_code": "cotton-poplin",
+                      "description": "Lengan Pendek berbahan Cotton Poplin untuk kategori Kemeja.",
+                      "base_price": 85000,
                       "min_order": 12,
-                      "image_url": "https://placehold.co/600x400?text=Kaos+Oblong+Ken+Konveksi",
+                      "image_url": "",
+                      "drive_url": "https://drive.google.com/file/d/1WP4clGe1HVR5ax9cnh2KuMRVh4Ksvv1G/view?usp=drive_link",
+                      "drive_file_id": "1WP4clGe1HVR5ax9cnh2KuMRVh4Ksvv1G",
                       "recommended_fabrics": [
-                        "Cotton Combed 30s",
-                        "Cotton Combed 24s",
-                        "Cotton Combed 20s",
-                        "Cotton Bamboo 30s"
+                        "Cotton Poplin"
                       ],
-                      "is_featured": true,
+                      "is_featured": false,
                       "moq": 12,
                       "compatible_fabrics": [
-                        "combed-30s",
-                        "combed-24s",
-                        "combed-20s",
-                        "cotton-bamboo"
+                        "cotton-poplin"
                       ],
                       "fabric_prices": {
-                        "combed-30s": 50000,
-                        "combed-24s": 55000,
-                        "combed-20s": 62000,
-                        "cotton-bamboo": 68000
+                        "cotton-poplin": 85000
                       },
-                      "default_print_method": "sablon-dtf",
-                      "supports_long_sleeve": true,
+                      "default_print_method": "polos",
+                      "supports_long_sleeve": false,
+                      "long_sleeve_surcharge": 0,
                       "supports_zipper": false,
-                      "estimated_days_min": 7,
-                      "estimated_days_max": 10,
+                      "estimated_days_min": 14,
+                      "estimated_days_max": 21,
                       "highlights": [
-                        "Jahitan rantai pundak & overdeck 3 jarum rapi standar distro",
-                        "Pilihan kerah O-neck / V-neck dan rib leher anti-melar",
-                        "Cocok untuk kaos event, komunitas, merchandise, hingga brand clothing"
+                        "Model Lengan Pendek",
+                        "Bahan Cotton Poplin",
+                        "Layanan: produksi"
                       ],
-                      "aliases": ["kaos-distro-combed-24s", "kaos"]
+                      "aliases": [
+                        "pr017"
+                      ],
+                      "pricing_options": [
+                        {
+                          "rule_code": "RL030",
+                          "component_name": "Kemeja Lengan Pendek – Cotton Poplin (Bahan Konveksi)",
+                          "service_type": "produksi",
+                          "service_type_label": "Produksi custom",
+                          "material_provider": "konveksi",
+                          "material_provider_label": "Bahan dari konveksi",
+                          "min_quantity": 12,
+                          "max_quantity": 99999,
+                          "min_unit_price": 100000,
+                          "max_unit_price": 110000,
+                          "unit": "pcs",
+                          "status_rule": "terkunci",
+                          "status_label": "Harga acuan terkunci",
+                          "requires_confirmation": false,
+                          "notes": "Tarif simulasi termasuk bahan dari konveksi."
+                        },
+                        {
+                          "rule_code": "RL031",
+                          "component_name": "Kemeja Lengan Pendek – Cotton Poplin (Bahan Pelanggan)",
+                          "service_type": "produksi",
+                          "service_type_label": "Produksi custom",
+                          "material_provider": "pelanggan",
+                          "material_provider_label": "Bahan dari pelanggan",
+                          "min_quantity": 12,
+                          "max_quantity": 99999,
+                          "min_unit_price": 85000,
+                          "max_unit_price": 85000,
+                          "unit": "pcs",
+                          "status_rule": "terkunci",
+                          "status_label": "Harga acuan terkunci",
+                          "requires_confirmation": false,
+                          "notes": "Ongkos produksi saat kain disediakan pelanggan. Acuan 34 pcs."
+                        }
+                      ],
+                      "pricing_status": "terkunci",
+                      "service_types": [
+                        "produksi"
+                      ]
                     }
                   ]
                 }
@@ -284,7 +890,7 @@
       "get": {
         "tags": ["Katalog"],
         "summary": "Detail produk berdasarkan slug",
-        "description": "Mencari produk berdasarkan `slug` persis (case-sensitive). Alias lama tetap diterima, misalnya `kemeja-pdl-instansi-drill` akan diarahkan ke `kemeja-pdl`. Daftar slug kanonik tersedia di `GET /api/v1/products`.",
+        "description": "Mencari produk berdasarkan `slug` persis (case-sensitive). Alias lama tetap diterima, misalnya `kemeja-cotton-poplin-lengan-pendek-instansi-drill` akan diarahkan ke `kemeja-cotton-poplin-lengan-pendek`. Daftar slug kanonik tersedia di `GET /api/v1/products`.",
         "operationId": "getProductBySlug",
         "parameters": [
           {
@@ -294,7 +900,7 @@
             "description": "Slug produk.",
             "schema": {
               "type": "string",
-              "example": "kemeja-pdl"
+              "example": "kemeja-cotton-poplin-lengan-pendek"
             }
           }
         ],
@@ -309,44 +915,85 @@
                 "example": {
                   "status": "success",
                   "data": {
-                    "id": 4,
-                    "slug": "kemeja-pdl",
-                    "name": "Kemeja PDL / Lapangan",
+                    "id": 16,
+                    "product_code": "PR017",
+                    "slug": "kemeja-cotton-poplin-lengan-pendek",
+                    "name": "Lengan Pendek – Cotton Poplin",
                     "category": "kemeja",
-                    "description": "Kemeja kerja lapangan dengan jahitan rantai kuat, saku bobok/tempel, dan opsi bordir komputer.",
-                    "base_price": 125000,
+                    "category_name": "Kemeja",
+                    "model": "Lengan Pendek",
+                    "material": "Cotton Poplin",
+                    "material_code": "cotton-poplin",
+                    "description": "Lengan Pendek berbahan Cotton Poplin untuk kategori Kemeja.",
+                    "base_price": 85000,
                     "min_order": 12,
-                    "image_url": "https://placehold.co/600x400?text=Kemeja+PDL+Ken+Konveksi",
+                    "image_url": "",
+                    "drive_url": "https://drive.google.com/file/d/1WP4clGe1HVR5ax9cnh2KuMRVh4Ksvv1G/view?usp=drive_link",
+                    "drive_file_id": "1WP4clGe1HVR5ax9cnh2KuMRVh4Ksvv1G",
                     "recommended_fabrics": [
-                      "Ripstop Kotak-Kotak",
-                      "Nagata / Japan Drill",
-                      "American Drill 1919"
+                      "Cotton Poplin"
                     ],
-                    "is_featured": true,
+                    "is_featured": false,
                     "moq": 12,
                     "compatible_fabrics": [
-                      "ripstop",
-                      "nagata-drill",
-                      "american-drill"
+                      "cotton-poplin"
                     ],
                     "fabric_prices": {
-                      "ripstop": 135000,
-                      "nagata-drill": 145000,
-                      "american-drill": 125000
+                      "cotton-poplin": 85000
                     },
-                    "default_print_method": "bordir-standar",
-                    "supports_long_sleeve": true,
+                    "default_print_method": "polos",
+                    "supports_long_sleeve": false,
+                    "long_sleeve_surcharge": 0,
                     "supports_zipper": false,
                     "estimated_days_min": 14,
-                    "estimated_days_max": 18,
+                    "estimated_days_max": 21,
                     "highlights": [
-                      "Dua saku dada bertutup + skoder bahu & tali penggulung lengan",
-                      "Ventilasi punggung (air flow) opsional untuk kerja lapangan",
-                      "Tahan gesekan & sobek untuk kegiatan outdoor, teknik, dan organisasi"
+                      "Model Lengan Pendek",
+                      "Bahan Cotton Poplin",
+                      "Layanan: produksi"
                     ],
                     "aliases": [
-                      "kemeja-pdl-instansi-drill",
-                      "kemeja-pdl-lapangan"
+                      "pr017"
+                    ],
+                    "pricing_options": [
+                      {
+                        "rule_code": "RL030",
+                        "component_name": "Kemeja Lengan Pendek – Cotton Poplin (Bahan Konveksi)",
+                        "service_type": "produksi",
+                        "service_type_label": "Produksi custom",
+                        "material_provider": "konveksi",
+                        "material_provider_label": "Bahan dari konveksi",
+                        "min_quantity": 12,
+                        "max_quantity": 99999,
+                        "min_unit_price": 100000,
+                        "max_unit_price": 110000,
+                        "unit": "pcs",
+                        "status_rule": "terkunci",
+                        "status_label": "Harga acuan terkunci",
+                        "requires_confirmation": false,
+                        "notes": "Tarif simulasi termasuk bahan dari konveksi."
+                      },
+                      {
+                        "rule_code": "RL031",
+                        "component_name": "Kemeja Lengan Pendek – Cotton Poplin (Bahan Pelanggan)",
+                        "service_type": "produksi",
+                        "service_type_label": "Produksi custom",
+                        "material_provider": "pelanggan",
+                        "material_provider_label": "Bahan dari pelanggan",
+                        "min_quantity": 12,
+                        "max_quantity": 99999,
+                        "min_unit_price": 85000,
+                        "max_unit_price": 85000,
+                        "unit": "pcs",
+                        "status_rule": "terkunci",
+                        "status_label": "Harga acuan terkunci",
+                        "requires_confirmation": false,
+                        "notes": "Ongkos produksi saat kain disediakan pelanggan. Acuan 34 pcs."
+                      }
+                    ],
+                    "pricing_status": "terkunci",
+                    "service_types": [
+                      "produksi"
                     ]
                   }
                 }
@@ -391,26 +1038,39 @@
                   "status": "success",
                   "data": [
                     {
-                      "id": 1,
-                      "code": "combed-30s",
-                      "name": "Cotton Combed 30s",
-                      "category_suitability": ["kaos"],
-                      "thickness": "Ringan (140–150 gsm)",
-                      "characteristics": "100% serat kapas murni, halus, ringan, adem, dan menyerap keringat dengan baik.",
+                      "id": 4,
+                      "code": "cotton-poplin",
+                      "name": "Cotton Poplin",
+                      "category_suitability": [
+                        "kemeja"
+                      ],
+                      "thickness": "",
+                      "characteristics": "Bahan Cotton Poplin untuk produk Kemeja.",
                       "price_modifier": 0,
-                      "gsm": "140–150 gsm",
-                      "best_for": "Kaos event, kaos distro, merchandise, dan pemakaian harian tropis."
+                      "gsm": "",
+                      "best_for": "Lengan Pendek",
+                      "product_codes": [
+                        "PR017"
+                      ]
                     },
                     {
-                      "id": 2,
-                      "code": "combed-24s",
-                      "name": "Cotton Combed 24s",
-                      "category_suitability": ["kaos", "polo"],
-                      "thickness": "Sedang (170–185 gsm)",
-                      "characteristics": "Ketebalan sedang (bestseller), tidak menerawang, tetap adem, dan jatuh rapi di badan.",
+                      "id": 16,
+                      "code": "twill",
+                      "name": "Twill",
+                      "category_suitability": [
+                        "celana"
+                      ],
+                      "thickness": "",
+                      "characteristics": "Bahan Twill untuk produk Celana.",
                       "price_modifier": 0,
-                      "gsm": "170–185 gsm",
-                      "best_for": "Kaos komunitas, seragam kasual perusahaan, kaos brand premium."
+                      "gsm": "",
+                      "best_for": "Boardshort, Boardshort Bersabuk, Boardshort Kargo, Chinos",
+                      "product_codes": [
+                        "PR016",
+                        "PR003",
+                        "PR007",
+                        "PR033"
+                      ]
                     }
                   ]
                 }
@@ -595,8 +1255,8 @@
               "example": {
                 "customer_name": "Budi Santoso",
                 "organization_name": "Komunitas Sepeda Bali",
-                "product_slug": "kemeja-pdl",
-                "fabric_code": "american-drill",
+                "product_slug": "kemeja-cotton-poplin-lengan-pendek",
+                "fabric_code": "cotton-poplin",
                 "quantity": 24,
                 "notes": "Bordir logo di dada kiri, warna navy."
               }
@@ -614,33 +1274,73 @@
                 "example": {
                   "status": "success",
                   "data": {
-                    "unit_price_estimate": 133750,
-                    "unit_base_price": 125000,
-                    "estimated_min": 3210000,
-                    "estimated_max": 3210000,
-                    "estimated_total": 3210000,
-                    "estimated_work_days": "14-18 hari kerja",
-                    "formatted_message": "Halo KEN KONVEKSI, saya ingin berkonsultasi & mengajukan estimasi pesanan kustom dari Web Katalog:\n\n*Nama Pemesan:* Budi Santoso\n*Instansi/Brand:* Komunitas Sepeda Bali\n*Kategori Produk:* Kemeja PDL / Lapangan\n*Pilihan Bahan:* American Drill 1919\n*Jumlah Pesanan:* 24 pcs\n*Detail Tambahan:* Bordir logo di dada kiri, warna navy.\n\n*Estimasi Total:* Rp 3.210.000\n*Estimasi DP (50%):* Rp 1.605.000\n*Diskon Volume:* 5% (Rp 150.000)\n*Estimasi Pengerjaan:* 14-18 hari kerja\n*(Catatan: Harga final menunggu konfirmasi desain & detail produksi dari tim KEN KONVEKSI)*\n\nMohon informasi ketersediaan jadwal produksi. Terima kasih!",
-                    "whatsapp_url": "https://wa.me/6281338220515?text=Halo%20KEN%20KONVEKSI%2C%20saya%20ingin%20berkonsultasi%20%26%20mengajukan%20estimasi%20pesanan%20kustom%20dari%20Web%20Katalog%3A%0A%0A*Nama%20Pemesan%3A*%20Budi%20Santoso%0A*Instansi%2FBrand%3A*%20Komunitas%20Sepeda%20Bali%0A*Kategori%20Produk%3A*%20Kemeja%20PDL%20%2F%20Lapangan%0A*Pilihan%20Bahan%3A*%20American%20Drill%201919%0A*Jumlah%20Pesanan%3A*%2024%20pcs%0A*Detail%20Tambahan%3A*%20Bordir%20logo%20di%20dada%20kiri%2C%20warna%20navy.%0A%0A*Estimasi%20Total%3A*%20Rp%203.210.000%0A*Estimasi%20DP%20(50%25)%3A*%20Rp%201.605.000%0A*Diskon%20Volume%3A*%205%25%20(Rp%20150.000)%0A*Estimasi%20Pengerjaan%3A*%2014-18%20hari%20kerja%0A*(Catatan%3A%20Harga%20final%20menunggu%20konfirmasi%20desain%20%26%20detail%20produksi%20dari%20tim%20KEN%20KONVEKSI)*%0A%0AMohon%20informasi%20ketersediaan%20jadwal%20produksi.%20Terima%20kasih!",
+                    "unit_price_estimate": 110000,
+                    "unit_base_price": 110000,
+                    "unit_base_price_min": 100000,
+                    "unit_base_price_max": 110000,
+                    "estimated_min": 2400000,
+                    "estimated_max": 2640000,
+                    "estimated_total": 2640000,
+                    "estimated_work_days": "14-21 hari kerja",
+                    "service_type": "produksi",
+                    "material_provider": "konveksi",
+                    "pricing_status": "terkunci",
+                    "pricing_note": "Tarif simulasi termasuk bahan dari konveksi.",
+                    "pricing_rule_code": "RL030",
+                    "requires_confirmation": false,
+                    "formatted_message": "Halo KEN KONVEKSI, saya ingin berkonsultasi & mengajukan estimasi pesanan kustom dari Web Katalog:\n\n*Nama Pemesan:* Budi Santoso\n*Instansi/Brand:* Komunitas Sepeda Bali\n*Kategori Produk:* Lengan Pendek – Cotton Poplin\n*Kode Produk:* PR017\n*Pilihan Bahan:* Cotton Poplin\n*Layanan:* Produksi custom\n*Penyedia Bahan:* Bahan dari konveksi\n*Jumlah Pesanan:* 24 pcs\n*Detail Tambahan:* Bordir logo di dada kiri, warna navy.\n\n*Estimasi Total:* Rp 2.400.000 ? Rp 2.640.000\n*Estimasi DP (50%):* Rp 1.320.000\n*Status Harga:* Harga acuan terkunci\n*Estimasi Pengerjaan:* 14-21 hari kerja\n*(Catatan: Harga final menunggu konfirmasi desain & detail produksi dari tim KEN KONVEKSI)*\n\nMohon informasi ketersediaan jadwal produksinya. Terima kasih!",
+                    "whatsapp_url": "https://wa.me/6281338220515?text=Halo%20KEN%20KONVEKSI%2C%20saya%20ingin%20berkonsultasi%20%26%20mengajukan%20estimasi%20pesanan%20kustom%20dari%20Web%20Katalog%3A%0A%0A*Nama%20Pemesan%3A*%20Budi%20Santoso%0A*Instansi%2FBrand%3A*%20Komunitas%20Sepeda%20Bali%0A*Kategori%20Produk%3A*%20Lengan%20Pendek%20%E2%80%93%20Cotton%20Poplin%0A*Kode%20Produk%3A*%20PR017%0A*Pilihan%20Bahan%3A*%20Cotton%20Poplin%0A*Layanan%3A*%20Produksi%20custom%0A*Penyedia%20Bahan%3A*%20Bahan%20dari%20konveksi%0A*Jumlah%20Pesanan%3A*%2024%20pcs%0A*Detail%20Tambahan%3A*%20Bordir%20logo%20di%20dada%20kiri%2C%20warna%20navy.%0A%0A*Estimasi%20Total%3A*%20Rp%202.400.000%20%3F%20Rp%202.640.000%0A*Estimasi%20DP%20(50%25)%3A*%20Rp%201.320.000%0A*Status%20Harga%3A*%20Harga%20acuan%20terkunci%0A*Estimasi%20Pengerjaan%3A*%2014-21%20hari%20kerja%0A*(Catatan%3A%20Harga%20final%20menunggu%20konfirmasi%20desain%20%26%20detail%20produksi%20dari%20tim%20KEN%20KONVEKSI)*%0A%0AMohon%20informasi%20ketersediaan%20jadwal%20produksinya.%20Terima%20kasih!",
                     "quote": {
-                      "productId": "kemeja-pdl",
-                      "productName": "Kemeja PDL / Lapangan",
-                      "fabricId": "american-drill",
-                      "fabricName": "American Drill 1919",
-                      "printMethodId": "bordir-standar",
-                      "printMethodName": "Bordir Komputer Standar (1–2 Titik)",
+                      "productId": "kemeja-cotton-poplin-lengan-pendek",
+                      "productCode": "PR017",
+                      "productName": "Lengan Pendek – Cotton Poplin",
+                      "category": "kemeja",
+                      "model": "Lengan Pendek",
+                      "fabricId": "cotton-poplin",
+                      "fabricName": "Cotton Poplin",
+                      "serviceType": "produksi",
+                      "serviceTypeLabel": "Produksi custom",
+                      "materialProvider": "konveksi",
+                      "materialProviderLabel": "Bahan dari konveksi",
+                      "pricingRuleCode": "RL030",
+                      "pricingStatus": "terkunci",
+                      "pricingStatusLabel": "Harga acuan terkunci",
+                      "pricingNote": "Tarif simulasi termasuk bahan dari konveksi.",
+                      "requiresConfirmation": false,
+                      "printMethodId": "polos",
+                      "printMethodName": "Polos (Tanpa Bordir)",
                       "quantity": 24,
+                      "colorCount": 1,
+                      "quantityPerColor": 24,
                       "moq": 12,
                       "meetsMoq": true,
-                      "unitBasePrice": 125000,
-                      "subtotalBase": 3000000,
-                      "discountPercent": 5,
-                      "discountLabel": "Grosir Tier 1 (24–49 pcs, Diskon 5%)",
-                      "discountAmount": 150000,
-                      "printCostPerUnit": 15000,
-                      "printTotal": 360000,
+                      "minQuantity": 12,
+                      "maxQuantity": 99999,
+                      "unitBasePrice": 110000,
+                      "unitBasePriceMin": 100000,
+                      "unitBasePriceMax": 110000,
+                      "subtotalBase": 2640000,
+                      "subtotalBaseMin": 2400000,
+                      "subtotalBaseMax": 2640000,
+                      "discountPercent": 0,
+                      "discountLabel": "Tarif dataset DS (tanpa diskon volume)",
+                      "discountAmount": 0,
+                      "discountAmountMin": 0,
+                      "discountAmountMax": 0,
+                      "printCostPerUnit": 0,
+                      "printTotal": 0,
+                      "embroidery": {
+                        "enabled": false,
+                        "designCount": 0,
+                        "servicePricePerPcs": 15000,
+                        "serviceTotal": 0,
+                        "filePricePerDesign": 0,
+                        "fileTotal": 0,
+                        "total": 0,
+                        "freeFile": false
+                      },
                       "extraDesignPoints": 0,
-                      "extraDesignCostPerPoint": 7500,
+                      "extraDesignCostPerPoint": 0,
                       "extraDesignTotal": 0,
                       "longSleeve": false,
                       "longSleeveCostPerUnit": 0,
@@ -655,13 +1355,18 @@
                         "4XL": 0
                       },
                       "jumboSurchargeTotal": 0,
-                      "totalPrice": 3210000,
-                      "averageUnitPrice": 133750,
+                      "totalPrice": 2640000,
+                      "totalPriceMin": 2400000,
+                      "totalPriceMax": 2640000,
+                      "averageUnitPrice": 110000,
+                      "averageUnitPriceMin": 100000,
                       "dpPercent": 50,
-                      "dpAmount": 1605000,
-                      "remainingAmount": 1605000,
+                      "dpAmount": 1320000,
+                      "dpAmountMin": 1200000,
+                      "remainingAmount": 1320000,
+                      "remainingAmountMin": 1200000,
                       "estimatedDaysMin": 14,
-                      "estimatedDaysMax": 18,
+                      "estimatedDaysMax": 21,
                       "sizeBreakdownSummary": "",
                       "warnings": []
                     }
@@ -715,7 +1420,7 @@
                     "summary": "Slug produk tidak ditemukan",
                     "value": {
                       "status": "error",
-                      "message": "Produk dengan slug 'kaos-tidak-ada' tidak ditemukan"
+                      "message": "Produk dengan slug 'slug-tidak-ada' tidak ditemukan"
                     }
                   },
                   "fabricNotFound": {
@@ -835,15 +1540,15 @@
                       },
                       "data": {
                         "reply": "Untuk kemeja PDL outdoor, saya sarankan American Drill karena kuat dan tidak mudah kusut. Untuk estimasi 24 pcs, silakan gunakan Form Simulasi Pesanan atau konfirmasi ke Owner.",
-                        "suggested_fabrics": ["american-drill", "nagata-drill"],
+                        "suggested_fabrics": ["cotton-poplin", "nagata-drill"],
                         "sources": [
                           "kb://ken-konveksi/katalog-bahan-kain",
                           "konveksi_calculator"
                         ],
                         "quote": {
-                          "productId": "kemeja-pdl",
+                          "productId": "kemeja-cotton-poplin-lengan-pendek",
                           "productName": "Kemeja PDL / Lapangan",
-                          "fabricId": "american-drill",
+                          "fabricId": "cotton-poplin",
                           "fabricName": "American Drill",
                           "printMethodId": "bordir-standar",
                           "printMethodName": "Bordir Komputer Standar (1–2 Titik)",
@@ -913,10 +1618,11 @@
                       "status": "success",
                       "is_fallback": true,
                       "data": {
-                        "reply": "Asisten AI sedang memproses antrean tinggi. Sebagai panduan cepat: untuk kemeja lapangan gunakan **American/Nagata Drill**, untuk kaos distro gunakan **Cotton Combed 24s/30s**, dan untuk jaket gunakan **Taslan/Cotton Fleece**. Anda juga bisa langsung menghitung estimasi harga atau bertanya ke Owner via WhatsApp.",
+                        "reply": "Asisten AI sedang memproses antrean tinggi. Sebagai panduan cepat: untuk kemeja gunakan **American drill**, untuk celana gunakan **Twill/Canvas/Denim**, dan untuk jaket gunakan **Fleece/Denim/Parachute**. Anda juga bisa langsung menghitung estimasi harga atau bertanya ke Owner via WhatsApp.",
                         "suggested_fabrics": [
                           "american-drill",
-                          "cotton-combed-24s"
+                          "twill",
+                          "fleece"
                         ],
                         "sources": ["static_fallback"]
                       }
@@ -1357,11 +2063,11 @@
           },
           "slug": {
             "type": "string",
-            "example": "kemeja-pdl"
+            "example": "kemeja-cotton-poplin-lengan-pendek"
           },
           "name": {
             "type": "string",
-            "example": "Kemeja PDL / Lapangan"
+            "example": "Lengan Pendek – Cotton Poplin"
           },
           "category": {
             "type": "string",
@@ -1369,11 +2075,11 @@
           },
           "description": {
             "type": "string",
-            "example": "Kemeja kerja lapangan dengan jahitan rantai kuat, saku bobok/tempel, dan opsi bordir komputer."
+            "example": "Lengan Pendek berbahan Cotton Poplin untuk kategori Kemeja."
           },
           "base_price": {
             "type": "integer",
-            "example": 125000
+            "example": 100000
           },
           "min_order": {
             "type": "integer",
@@ -1381,8 +2087,7 @@
           },
           "image_url": {
             "type": "string",
-            "format": "uri",
-            "example": "https://placehold.co/600x400?text=Kemeja+PDL+Ken+Konveksi"
+            "example": ""
           },
           "recommended_fabrics": {
             "type": "array",
@@ -1390,14 +2095,12 @@
               "type": "string"
             },
             "example": [
-              "Ripstop Kotak-Kotak",
-              "Nagata / Japan Drill",
-              "American Drill 1919"
+              "Cotton Poplin"
             ]
           },
           "is_featured": {
             "type": "boolean",
-            "example": true
+            "example": false
           }
         }
       },
@@ -1415,30 +2118,30 @@
         "properties": {
           "id": {
             "type": "integer",
-            "example": 7
+            "example": 4
           },
           "code": {
             "type": "string",
-            "example": "american-drill"
+            "example": "cotton-poplin"
           },
           "name": {
             "type": "string",
-            "example": "American Drill 1919"
+            "example": "Cotton Poplin"
           },
           "category_suitability": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "example": ["kemeja", "seragam", "totebag"]
+            "example": ["kemeja"]
           },
           "thickness": {
             "type": "string",
-            "example": "Tebal (220–240 gsm)"
+            "example": ""
           },
           "characteristics": {
             "type": "string",
-            "example": "Tenunan twill diagonal kuat, tidak mudah kusut, tekstur tegas & profesional."
+            "example": "Bahan Cotton Poplin untuk produk Kemeja."
           },
           "price_modifier": {
             "type": "integer",
@@ -1517,13 +2220,13 @@
           },
           "product_slug": {
             "type": "string",
-            "description": "Wajib. Harus salah satu slug dari `GET /api/v1/products` (contoh: `kemeja-pdl`). Alias lama tetap diterima.",
-            "example": "kemeja-pdl"
+            "description": "Wajib. Harus salah satu slug dari `GET /api/v1/products` (contoh: `kemeja-cotton-poplin-lengan-pendek`). Alias lama tetap diterima.",
+            "example": "kemeja-cotton-poplin-lengan-pendek"
           },
           "fabric_code": {
             "type": "string",
             "description": "Wajib. Harus salah satu code dari `GET /api/v1/fabrics`.",
-            "example": "american-drill"
+            "example": "cotton-poplin"
           },
           "quantity": {
             "type": "integer",
@@ -1829,7 +2532,7 @@
         "properties": {
           "productId": {
             "type": "string",
-            "example": "kemeja-pdl"
+            "example": "kemeja-cotton-poplin-lengan-pendek"
           },
           "productName": {
             "type": "string",
@@ -1837,7 +2540,7 @@
           },
           "fabricId": {
             "type": "string",
-            "example": "american-drill"
+            "example": "cotton-poplin"
           },
           "fabricName": {
             "type": "string",
@@ -2099,7 +2802,7 @@
                 "items": {
                   "type": "string"
                 },
-                "example": ["american-drill", "nagata-drill"]
+                "example": ["cotton-poplin", "nagata-drill"]
               },
               "sources": {
                 "type": "array",
@@ -2160,7 +2863,7 @@
                 "items": {
                   "type": "string"
                 },
-                "example": ["american-drill", "cotton-combed-24s"]
+                "example": ["american-drill", "twill", "fleece"]
               },
               "sources": {
                 "type": "array",

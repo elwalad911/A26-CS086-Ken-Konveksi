@@ -1,518 +1,1554 @@
 /**
- * SNAPSHOT CADANGAN KATALOG (salinan dari frontend/src/data/fallbackCatalog.js)
- * ===========================================================================
+ * SNAPSHOT CADANGAN KATALOG DATASET DS (admin panel)
+ * ==================================================
  * Sumber kebenaran tetap backend/src/data/catalog.js (lewat API).
- * Dipakai admin panel hanya bila backend offline. Bila frontend memperbarui
- * snapshot-nya, salin ulang file ini agar tetap sama.
+ * Fallback offline ini hanya dipakai bila backend tidak dapat dihubungi.
+ * Berisi 3 kategori (Celana, Jaket, Kemeja), 30 produk DS, dan 16 bahan.
+ * Semua URL gambar wajib lolos isUsableImageUrl (tanpa placehold.co).
  */
 
 export const CATEGORY_LABELS = {
-  kaos: 'Kaos',
-  polo: 'Polo',
-  kemeja: 'Kemeja',
-  jaket: 'Jaket',
-  seragam: 'Seragam',
-  totebag: 'Totebag',
-}
+  "celana": "Celana",
+  "jaket": "Jaket",
+  "kemeja": "Kemeja"
+};
 
 export const CATEGORY_ORDER = [
-  'Kaos',
-  'Polo',
-  'Kemeja',
-  'Jaket',
-  'Seragam',
-  'Totebag',
-]
+  "Celana",
+  "Jaket",
+  "Kemeja"
+];
 
 export const CATEGORY_TEXT = {
-  Kaos: 'Oblong, oversize, dan kaos komunitas',
-  Polo: 'Polo shirt seragam dan komunitas',
-  Kemeja: 'PDH, PDL, dan seragam kerja',
-  Jaket: 'Hoodie, varsity, coach, dan bomber',
-  Seragam: 'Jersey olahraga dan wearpack',
-  Totebag: 'Goodiebag dan tas kanvas custom',
+  "Celana": "Celana panjang, pendek, jeans, chinos, boardshort, dan jorts",
+  "Jaket": "Jaket fleece, denim, windbreaker, dan hoodie",
+  "Kemeja": "Kemeja lengan pendek/panjang, drill, poplin, linen, dan PDH"
+};
+
+const PLACEHOLDER_IMAGE_RE = /(?:placehold\.co|via\.placeholder\.com)/i
+const SIMPLE_IMAGE_FILE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(?:jpe?g|png|webp|gif|svg|avif)$/i
+
+function getBasePath() {
+  const env = import.meta.env || {}
+  const rawBase = env.BASE_URL || '/'
+  return rawBase.endsWith('/') ? rawBase : `${rawBase}/`
 }
 
-const CATEGORY_IMAGES = {
-  Kaos: 'shirt-white.jpg',
-  Polo: 'shirt-black.jpg',
-  Kemeja: 'shirt-white.jpg',
+export function isUsableImageUrl(value) {
+  if (typeof value !== 'string') return false
+  const url = value.trim()
+  if (!url) return false
+  if (PLACEHOLDER_IMAGE_RE.test(url)) return false
+  if (/\s/.test(url)) return false
+
+  if (/^https?:\/\//i.test(url)) {
+    try {
+      const parsed = new URL(url)
+      return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && Boolean(parsed.hostname)
+    } catch {
+      return false
+    }
+  }
+
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return false
+  if (url.includes('..')) return false
+
+  if (url.startsWith('/')) return !url.startsWith('//') && url.length > 1
+  if (url.startsWith('./')) return url.length > 2
+  if (url.startsWith('images/')) return url.length > 'images/'.length
+  return SIMPLE_IMAGE_FILE_RE.test(url)
+}
+
+export function normalizeLocalImageUrl(filenameOrPath) {
+  if (!filenameOrPath) return null
+  const value = String(filenameOrPath).trim()
+  if (!value) return null
+  if (/^https?:\/\//i.test(value)) return value
+  if (value.startsWith('/')) return value
+
+  const base = getBasePath()
+  if (value.startsWith('./images/')) {
+    const rest = value.slice('./images/'.length).replace(/^\/+/, '')
+    return rest ? `${base}images/${rest}` : null
+  }
+  if (value.startsWith('images/')) {
+    const rest = value.slice('images/'.length).replace(/^\/+/, '')
+    return rest ? `${base}images/${rest}` : null
+  }
+  if (value.startsWith('./')) {
+    const rest = value.slice(2)
+    return rest ? `${base}images/${rest}` : null
+  }
+  return `${base}images/${value.replace(/^\/+/, '')}`
+}
+
+export const CATEGORY_IMAGES = {
+  Celana: 'pants-carpenter.jpg',
   Jaket: 'hoodie.jpg',
-  Seragam: 'windbreaker.jpg',
-  Totebag: 'chinos.jpg',
+  Kemeja: 'shirt-white.jpg',
 }
 
-const PRODUCT_IMAGES = {
-  'kaos-oblong': 'shirt-white.jpg',
-  'polo-shirt': 'shirt-black.jpg',
-  'kemeja-pdh': 'shirt-white.jpg',
-  'kemeja-pdl': 'shirt-black.jpg',
-  hoodie: 'hoodie.jpg',
-  'jaket-varsity': 'windbreaker.jpg',
-  'jersey-printing': 'shirt-white.jpg',
-  'almamater-wearpack': 'shirt-black.jpg',
-  totebag: 'chinos.jpg',
+// Foto produk DS berasal dari Supabase Storage lewat API (image_url).
+export const PRODUCT_IMAGES = {}
+
+export function resolveProductImage(product) {
+  const remote = product?.image_url
+  if (isUsableImageUrl(remote)) return normalizeLocalImageUrl(remote.trim())
+  if (!product?.slug) return null
+  const slug = String(product.slug).trim().toLowerCase()
+  const emptyKeys = Object.keys(PRODUCT_IMAGES)
+  if (emptyKeys.length === 0) return null
+  const local = PRODUCT_IMAGES[slug]
+  return local && isUsableImageUrl(local) ? normalizeLocalImageUrl(local) : null
 }
 
-export const productImage = (slug, categoryLabel) =>
-  PRODUCT_IMAGES[slug] || CATEGORY_IMAGES[categoryLabel] || 'shirt-white.jpg'
+export function resolveCategoryImage(categoryOrLabel) {
+  const isObject = categoryOrLabel !== null && typeof categoryOrLabel === 'object'
+  if (isObject && isUsableImageUrl(categoryOrLabel.image_url)) {
+    return normalizeLocalImageUrl(categoryOrLabel.image_url.trim())
+  }
 
-export const categoryImage = (categoryLabel) =>
-  CATEGORY_IMAGES[categoryLabel] || 'shirt-white.jpg'
+  const rawLabel = isObject
+    ? categoryOrLabel.label ?? categoryOrLabel.name ?? categoryOrLabel.cat ?? categoryOrLabel.category ?? ''
+    : categoryOrLabel ?? ''
+  let label = String(rawLabel)
+  if (!CATEGORY_IMAGES[label] && CATEGORY_LABELS[label.toLowerCase()]) {
+    label = CATEGORY_LABELS[label.toLowerCase()]
+  }
 
-// Harga per pcs mengikuti tarif historis di backend/src/data/catalog.js.
+  const local = CATEGORY_IMAGES[label]
+  return local && isUsableImageUrl(local) ? normalizeLocalImageUrl(local) : null
+}
+
 export const FALLBACK_PRODUCTS = [
   {
-    slug: 'kaos-oblong',
-    name: 'Kaos Oblong / T-Shirt',
-    category: 'kaos',
-    description:
-      'Kaos standar distro dengan jahitan rantai pundak dan opsi sablon DTF/plastisol tahan cuci.',
-    base_price: 50000,
-    min_order: 12,
-    is_featured: true,
-    compatible_fabrics: ['combed-30s', 'combed-24s', 'combed-20s', 'cotton-bamboo'],
-    fabric_prices: {
-      'combed-30s': 50000,
-      'combed-24s': 55000,
-      'combed-20s': 62000,
-      'cotton-bamboo': 68000,
-    },
-    default_print_method: 'sablon-dtf',
-    supports_long_sleeve: true,
-    supports_zipper: false,
-    estimated_days_min: 7,
-    estimated_days_max: 10,
-    highlights: [
-      'Jahitan rantai pundak & overdeck 3 jarum rapi standar distro',
-      'Pilihan kerah O-neck / V-neck dan rib leher anti-melar',
-      'Cocok untuk kaos event, komunitas, merchandise, hingga brand clothing',
+    "id": 1,
+    "product_code": "PR001",
+    "slug": "celana-canvas-carpenter",
+    "name": "Carpenter – Canvas",
+    "category": "celana",
+    "category_name": "Celana",
+    "model": "Carpenter",
+    "material": "Canvas",
+    "material_code": "canvas",
+    "description": "Carpenter berbahan Canvas untuk kategori Celana.",
+    "image_url": "",
+    "base_price": 75000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "canvas"
     ],
+    "recommended_fabrics": [
+      "Canvas"
+    ],
+    "fabric_prices": {
+      "canvas": 75000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Carpenter",
+      "Bahan Canvas",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr001"
+    ],
+    "pricing_status": "terkunci"
   },
   {
-    slug: 'polo-shirt',
-    name: 'Polo Shirt / Kaos Kerah',
-    category: 'polo',
-    description:
-      'Polo shirt dengan kerah & manset rajut custom list warna, cocok untuk seragam kantor dan komunitas.',
-    base_price: 70000,
-    min_order: 12,
-    is_featured: true,
-    compatible_fabrics: ['lacoste-cvc', 'lacoste-cotton', 'combed-24s'],
-    fabric_prices: {
-      'lacoste-cvc': 75000,
-      'lacoste-cotton': 88000,
-      'combed-24s': 70000,
-    },
-    default_print_method: 'bordir-standar',
-    supports_long_sleeve: true,
-    supports_zipper: false,
-    estimated_days_min: 10,
-    estimated_days_max: 14,
-    highlights: [
-      'Kerah & manset rajut custom list warna',
-      'Plaket 2-3 kancing rapi dengan penguat obras 4 benang',
-      'Ideal untuk seragam kantor kasual, panitia, dan komunitas',
+    "id": 2,
+    "product_code": "PR002",
+    "slug": "celana-dryfit-pendek-bergaris",
+    "name": "Pendek Bergaris – Dryfit",
+    "category": "celana",
+    "category_name": "Celana",
+    "model": "Pendek Bergaris",
+    "material": "Dryfit",
+    "material_code": "dryfit",
+    "description": "Pendek Bergaris berbahan Dryfit untuk kategori Celana.",
+    "image_url": "",
+    "base_price": 75000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "dryfit"
     ],
+    "recommended_fabrics": [
+      "Dryfit"
+    ],
+    "fabric_prices": {
+      "dryfit": 75000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Pendek Bergaris",
+      "Bahan Dryfit",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr002"
+    ],
+    "pricing_status": "terkunci"
   },
   {
-    slug: 'kemeja-pdh',
-    name: 'Kemeja PDH / Seragam Kantor',
-    category: 'kemeja',
-    description:
-      'Kemeja formal/semi-formal dengan kerah keras, saku tempel/bobok, dan opsi bordir komputer.',
-    base_price: 115000,
-    min_order: 12,
-    is_featured: true,
-    compatible_fabrics: ['american-drill', 'nagata-drill'],
-    fabric_prices: {
-      'american-drill': 115000,
-      'nagata-drill': 135000,
-    },
-    default_print_method: 'bordir-standar',
-    supports_long_sleeve: true,
-    supports_zipper: false,
-    estimated_days_min: 12,
-    estimated_days_max: 16,
-    highlights: [
-      'Pola formal/semi-formal dengan kerah keras & saku tempel/bobok',
-      'Jahitan double stick presisi dan kancing eksklusif',
-      'Bisa tambah skoder bahu, lubang pulpen, dan variasi lis warna',
+    "id": 3,
+    "product_code": "PR003",
+    "slug": "celana-twill-boardshort-bersabuk",
+    "name": "Boardshort Bersabuk – Twill",
+    "category": "celana",
+    "category_name": "Celana",
+    "model": "Boardshort Bersabuk",
+    "material": "Twill",
+    "material_code": "twill",
+    "description": "Boardshort Bersabuk berbahan Twill untuk kategori Celana.",
+    "image_url": "",
+    "base_price": 104000,
+    "min_order": 1,
+    "is_featured": true,
+    "compatible_fabrics": [
+      "twill"
     ],
+    "recommended_fabrics": [
+      "Twill"
+    ],
+    "fabric_prices": {
+      "twill": 104000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 3,
+    "estimated_days_max": 7,
+    "highlights": [
+      "Model Boardshort Bersabuk",
+      "Bahan Twill",
+      "Layanan: stok"
+    ],
+    "aliases": [
+      "pr003"
+    ],
+    "pricing_status": "terkunci"
   },
   {
-    slug: 'kemeja-pdl',
-    name: 'Kemeja PDL / Lapangan',
-    category: 'kemeja',
-    description:
-      'Kemeja kerja lapangan dengan jahitan rantai kuat, saku bobok/tempel, dan opsi bordir komputer.',
-    base_price: 125000,
-    min_order: 12,
-    is_featured: true,
-    compatible_fabrics: ['ripstop', 'nagata-drill', 'american-drill'],
-    fabric_prices: {
-      ripstop: 135000,
-      'nagata-drill': 145000,
-      'american-drill': 125000,
-    },
-    default_print_method: 'bordir-standar',
-    supports_long_sleeve: true,
-    supports_zipper: false,
-    estimated_days_min: 14,
-    estimated_days_max: 18,
-    highlights: [
-      'Dua saku dada bertutup + skoder bahu & tali penggulung lengan',
-      'Ventilasi punggung (air flow) opsional untuk kerja lapangan',
-      'Tahan gesekan & sobek untuk kegiatan outdoor, teknik, dan organisasi',
+    "id": 4,
+    "product_code": "PR004",
+    "slug": "celana-denim-jeans-wash",
+    "name": "Jeans Wash – Denim",
+    "category": "celana",
+    "category_name": "Celana",
+    "model": "Jeans Wash",
+    "material": "Denim",
+    "material_code": "denim",
+    "description": "Jeans Wash berbahan Denim untuk kategori Celana.",
+    "image_url": "",
+    "base_price": 125000,
+    "min_order": 1,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "denim"
     ],
+    "recommended_fabrics": [
+      "Denim"
+    ],
+    "fabric_prices": {
+      "denim": 125000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 3,
+    "estimated_days_max": 7,
+    "highlights": [
+      "Model Jeans Wash",
+      "Bahan Denim",
+      "Layanan: stok"
+    ],
+    "aliases": [
+      "pr004"
+    ],
+    "pricing_status": "terkunci"
   },
   {
-    slug: 'hoodie',
-    name: 'Hoodie / Sweater Pullover',
-    category: 'jaket',
-    description:
-      'Hoodie/sweater dengan furing lembut, saku kangguru, dan opsi pullover, crewneck, atau zipper.',
-    base_price: 130000,
-    min_order: 12,
-    is_featured: false,
-    compatible_fabrics: ['cotton-fleece', 'baby-terry'],
-    fabric_prices: {
-      'cotton-fleece': 145000,
-      'baby-terry': 130000,
-    },
-    default_print_method: 'sablon-plastisol',
-    supports_long_sleeve: false,
-    supports_zipper: true,
-    estimated_days_min: 14,
-    estimated_days_max: 18,
-    highlights: [
-      'Tali hoodie cotton dengan stopper/eyelets metal rapi',
-      'Saku kangguru depan dengan penguat jahitan bartack',
-      'Opsi model Pullover, Crewneck, atau Zipper Hoodie',
+    "id": 5,
+    "product_code": "PR005",
+    "slug": "celana-corduroy-jorts",
+    "name": "Jorts – Corduroy",
+    "category": "celana",
+    "category_name": "Celana",
+    "model": "Jorts",
+    "material": "Corduroy",
+    "material_code": "corduroy",
+    "description": "Jorts berbahan Corduroy untuk kategori Celana.",
+    "image_url": "",
+    "base_price": 75000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "corduroy"
     ],
+    "recommended_fabrics": [
+      "Corduroy"
+    ],
+    "fabric_prices": {
+      "corduroy": 75000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Jorts",
+      "Bahan Corduroy",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr005"
+    ],
+    "pricing_status": "terkunci"
   },
   {
-    slug: 'jaket-varsity',
-    name: 'Jaket Varsity / Coach / Bomber',
-    category: 'jaket',
-    description:
-      'Jaket semi-waterproof dengan furing dalam yang nyaman untuk acara outdoor maupun seragam angkatan.',
-    base_price: 170000,
-    min_order: 12,
-    is_featured: true,
-    compatible_fabrics: ['cotton-fleece', 'taslan-balon', 'canvas-marsoto'],
-    fabric_prices: {
-      'cotton-fleece': 175000,
-      'taslan-balon': 170000,
-      'canvas-marsoto': 185000,
-    },
-    default_print_method: 'bordir-timbul',
-    supports_long_sleeve: false,
-    supports_zipper: true,
-    estimated_days_min: 14,
-    estimated_days_max: 21,
-    highlights: [
-      'Furing dalam adem (quilting / jaring / satin puring)',
-      'Kancing snap metal atau resleting YKK berkualitas',
-      'Cocok untuk jaket angkatan, komunitas motor, dan brand outerwear',
+    "id": 6,
+    "product_code": "PR006",
+    "slug": "celana-fleece-jorts",
+    "name": "Jorts – Fleece",
+    "category": "celana",
+    "category_name": "Celana",
+    "model": "Jorts",
+    "material": "Fleece",
+    "material_code": "fleece",
+    "description": "Jorts berbahan Fleece untuk kategori Celana.",
+    "image_url": "",
+    "base_price": 100000,
+    "min_order": 1,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "fleece"
     ],
+    "recommended_fabrics": [
+      "Fleece"
+    ],
+    "fabric_prices": {
+      "fleece": 100000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 3,
+    "estimated_days_max": 7,
+    "highlights": [
+      "Model Jorts",
+      "Bahan Fleece",
+      "Layanan: stok"
+    ],
+    "aliases": [
+      "pr006"
+    ],
+    "pricing_status": "perlu_konfirmasi"
   },
   {
-    slug: 'jersey-printing',
-    name: 'Jersey Olahraga / Esports',
-    category: 'seragam',
-    description:
-      'Jersey full printing dengan bahan dryfit ringan, quick-dry, dan gratis nama/nomor punggung.',
-    base_price: 85000,
-    min_order: 12,
-    is_featured: false,
-    compatible_fabrics: ['dryfit-milano'],
-    fabric_prices: { 'dryfit-milano': 85000 },
-    default_print_method: 'full-sublim',
-    supports_long_sleeve: true,
-    supports_zipper: false,
-    estimated_days_min: 10,
-    estimated_days_max: 14,
-    highlights: [
-      'Gratis custom nama & nomor punggung per pemain',
-      'Pilihan kerah V-neck sport, kerah sanghai, atau kerah polo sport',
-      'Tinta sublimasi cerah, anti-luntur, dan ringan dipakai bertanding',
+    "id": 7,
+    "product_code": "PR007",
+    "slug": "celana-twill-boardshort-kargo",
+    "name": "Boardshort Kargo – Twill",
+    "category": "celana",
+    "category_name": "Celana",
+    "model": "Boardshort Kargo",
+    "material": "Twill",
+    "material_code": "twill",
+    "description": "Boardshort Kargo berbahan Twill untuk kategori Celana.",
+    "image_url": "",
+    "base_price": 139000,
+    "min_order": 12,
+    "is_featured": true,
+    "compatible_fabrics": [
+      "twill"
     ],
+    "recommended_fabrics": [
+      "Twill"
+    ],
+    "fabric_prices": {
+      "twill": 139000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Boardshort Kargo",
+      "Bahan Twill",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr007"
+    ],
+    "pricing_status": "perlu_konfirmasi"
   },
   {
-    slug: 'almamater-wearpack',
-    name: 'Jas Almamater / Wearpack Safety',
-    category: 'seragam',
-    description:
-      'Jas almamater berfuring penuh atau wearpack safety dengan opsi pita reflektif.',
-    base_price: 155000,
-    min_order: 12,
-    is_featured: false,
-    compatible_fabrics: [
-      'american-drill',
-      'nagata-drill',
-      'ripstop',
-      'canvas-marsoto',
+    "id": 8,
+    "product_code": "PR009",
+    "slug": "jaket-parachute-windbreaker",
+    "name": "Windbreaker – Parachute",
+    "category": "jaket",
+    "category_name": "Jaket",
+    "model": "Windbreaker",
+    "material": "Parachute",
+    "material_code": "parachute",
+    "description": "Windbreaker berbahan Parachute untuk kategori Jaket.",
+    "image_url": "",
+    "base_price": 130000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "parachute"
     ],
-    fabric_prices: {
-      'american-drill': 155000,
-      'nagata-drill': 175000,
-      ripstop: 170000,
-      'canvas-marsoto': 185000,
+    "recommended_fabrics": [
+      "Parachute"
+    ],
+    "fabric_prices": {
+      "parachute": 130000
     },
-    default_print_method: 'bordir-standar',
-    supports_long_sleeve: false,
-    supports_zipper: true,
-    estimated_days_min: 14,
-    estimated_days_max: 21,
-    highlights: [
-      'Jas almamater berfuring penuh + bantalan bahu rapi',
-      'Wearpack safety mendukung pita scotlight reflektif',
-      'Jahitan rantai kuat untuk kebutuhan industri, bengkel, dan kampus',
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Windbreaker",
+      "Bahan Parachute",
+      "Layanan: produksi"
     ],
+    "aliases": [
+      "pr009"
+    ],
+    "pricing_status": "estimasi_simulasi"
   },
   {
-    slug: 'totebag',
-    name: 'Totebag / Goodiebag Custom',
-    category: 'totebag',
-    description:
-      'Totebag kanvas custom ukuran standar 30x40 cm atau sesuai kebutuhan seminar/brand.',
-    base_price: 28000,
-    min_order: 12,
-    is_featured: false,
-    compatible_fabrics: ['canvas-marsoto', 'american-drill'],
-    fabric_prices: {
-      'canvas-marsoto': 32000,
-      'american-drill': 28000,
-    },
-    default_print_method: 'sablon-dtf',
-    supports_long_sleeve: false,
-    supports_zipper: true,
-    estimated_days_min: 7,
-    estimated_days_max: 10,
-    highlights: [
-      'Ukuran standar 30x40 cm atau custom sesuai kebutuhan seminar/brand',
-      'Tali webbing/kanvas dengan jahitan silang (X-box) kuat menahan beban',
-      'Opsi tambahan resleting, kancing magnet, dan saku dalam',
+    "id": 9,
+    "product_code": "PR010",
+    "slug": "celana-canvas-boardshort-kargo",
+    "name": "Boardshort Kargo – Canvas",
+    "category": "celana",
+    "category_name": "Celana",
+    "model": "Boardshort Kargo",
+    "material": "Canvas",
+    "material_code": "canvas",
+    "description": "Boardshort Kargo berbahan Canvas untuk kategori Celana.",
+    "image_url": "",
+    "base_price": 95000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "canvas"
     ],
+    "recommended_fabrics": [
+      "Canvas"
+    ],
+    "fabric_prices": {
+      "canvas": 95000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Boardshort Kargo",
+      "Bahan Canvas",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr010"
+    ],
+    "pricing_status": "terkunci"
   },
-]
+  {
+    "id": 10,
+    "product_code": "PR011",
+    "slug": "celana-microfiber-boardshort",
+    "name": "Boardshort – Microfiber",
+    "category": "celana",
+    "category_name": "Celana",
+    "model": "Boardshort",
+    "material": "Microfiber",
+    "material_code": "microfiber",
+    "description": "Boardshort berbahan Microfiber untuk kategori Celana.",
+    "image_url": "",
+    "base_price": 50000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "microfiber"
+    ],
+    "recommended_fabrics": [
+      "Microfiber"
+    ],
+    "fabric_prices": {
+      "microfiber": 50000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Boardshort",
+      "Bahan Microfiber",
+      "Layanan: produksi, ongkos_proses"
+    ],
+    "aliases": [
+      "pr011"
+    ],
+    "pricing_status": "terkunci"
+  },
+  {
+    "id": 11,
+    "product_code": "PR012",
+    "slug": "celana-denim-spandex-cutbray-tali-samping",
+    "name": "Cutbray Tali Samping – Denim Spandex",
+    "category": "celana",
+    "category_name": "Celana",
+    "model": "Cutbray Tali Samping",
+    "material": "Denim Spandex",
+    "material_code": "denim-spandex",
+    "description": "Cutbray Tali Samping berbahan Denim Spandex untuk kategori Celana.",
+    "image_url": "",
+    "base_price": 90000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "denim-spandex"
+    ],
+    "recommended_fabrics": [
+      "Denim Spandex"
+    ],
+    "fabric_prices": {
+      "denim-spandex": 90000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Cutbray Tali Samping",
+      "Bahan Denim Spandex",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr012"
+    ],
+    "pricing_status": "terkunci"
+  },
+  {
+    "id": 12,
+    "product_code": "PR013",
+    "slug": "celana-stretch-denim-cutbray-bersabuk",
+    "name": "Cutbray Bersabuk – Stretch Denim",
+    "category": "celana",
+    "category_name": "Celana",
+    "model": "Cutbray Bersabuk",
+    "material": "Stretch Denim",
+    "material_code": "stretch-denim",
+    "description": "Cutbray Bersabuk berbahan Stretch Denim untuk kategori Celana.",
+    "image_url": "",
+    "base_price": 90000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "stretch-denim"
+    ],
+    "recommended_fabrics": [
+      "Stretch Denim"
+    ],
+    "fabric_prices": {
+      "stretch-denim": 90000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Cutbray Bersabuk",
+      "Bahan Stretch Denim",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr013"
+    ],
+    "pricing_status": "terkunci"
+  },
+  {
+    "id": 13,
+    "product_code": "PR014",
+    "slug": "celana-stretch-denim-cutbray-tali-depan",
+    "name": "Cutbray Tali Depan – Stretch Denim",
+    "category": "celana",
+    "category_name": "Celana",
+    "model": "Cutbray Tali Depan",
+    "material": "Stretch Denim",
+    "material_code": "stretch-denim",
+    "description": "Cutbray Tali Depan berbahan Stretch Denim untuk kategori Celana.",
+    "image_url": "",
+    "base_price": 90000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "stretch-denim"
+    ],
+    "recommended_fabrics": [
+      "Stretch Denim"
+    ],
+    "fabric_prices": {
+      "stretch-denim": 90000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Cutbray Tali Depan",
+      "Bahan Stretch Denim",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr014"
+    ],
+    "pricing_status": "terkunci"
+  },
+  {
+    "id": 14,
+    "product_code": "PR015",
+    "slug": "celana-denim-jeans-benang-putih",
+    "name": "Jeans Benang Putih – Denim",
+    "category": "celana",
+    "category_name": "Celana",
+    "model": "Jeans Benang Putih",
+    "material": "Denim",
+    "material_code": "denim",
+    "description": "Jeans Benang Putih berbahan Denim untuk kategori Celana.",
+    "image_url": "",
+    "base_price": 75000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "denim"
+    ],
+    "recommended_fabrics": [
+      "Denim"
+    ],
+    "fabric_prices": {
+      "denim": 75000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Jeans Benang Putih",
+      "Bahan Denim",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr015"
+    ],
+    "pricing_status": "terkunci"
+  },
+  {
+    "id": 15,
+    "product_code": "PR016",
+    "slug": "celana-twill-boardshort",
+    "name": "Boardshort – Twill",
+    "category": "celana",
+    "category_name": "Celana",
+    "model": "Boardshort",
+    "material": "Twill",
+    "material_code": "twill",
+    "description": "Boardshort berbahan Twill untuk kategori Celana.",
+    "image_url": "",
+    "base_price": 95000,
+    "min_order": 12,
+    "is_featured": true,
+    "compatible_fabrics": [
+      "twill"
+    ],
+    "recommended_fabrics": [
+      "Twill"
+    ],
+    "fabric_prices": {
+      "twill": 95000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Boardshort",
+      "Bahan Twill",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr016"
+    ],
+    "pricing_status": "terkunci"
+  },
+  {
+    "id": 16,
+    "product_code": "PR017",
+    "slug": "kemeja-cotton-poplin-lengan-pendek",
+    "name": "Lengan Pendek – Cotton Poplin",
+    "category": "kemeja",
+    "category_name": "Kemeja",
+    "model": "Lengan Pendek",
+    "material": "Cotton Poplin",
+    "material_code": "cotton-poplin",
+    "description": "Lengan Pendek berbahan Cotton Poplin untuk kategori Kemeja.",
+    "image_url": "",
+    "base_price": 85000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "cotton-poplin"
+    ],
+    "recommended_fabrics": [
+      "Cotton Poplin"
+    ],
+    "fabric_prices": {
+      "cotton-poplin": 85000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Lengan Pendek",
+      "Bahan Cotton Poplin",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr017"
+    ],
+    "pricing_status": "terkunci"
+  },
+  {
+    "id": 17,
+    "product_code": "PR018",
+    "slug": "celana-terry-klasik",
+    "name": "Klasik – Terry",
+    "category": "celana",
+    "category_name": "Celana",
+    "model": "Klasik",
+    "material": "Terry",
+    "material_code": "terry",
+    "description": "Klasik berbahan Terry untuk kategori Celana.",
+    "image_url": "",
+    "base_price": 100000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "terry"
+    ],
+    "recommended_fabrics": [
+      "Terry"
+    ],
+    "fabric_prices": {
+      "terry": 100000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Klasik",
+      "Bahan Terry",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr018"
+    ],
+    "pricing_status": "terkunci"
+  },
+  {
+    "id": 18,
+    "product_code": "PR019",
+    "slug": "jaket-denim-berkerah",
+    "name": "Berkerah – Denim",
+    "category": "jaket",
+    "category_name": "Jaket",
+    "model": "Berkerah",
+    "material": "Denim",
+    "material_code": "denim",
+    "description": "Berkerah berbahan Denim untuk kategori Jaket.",
+    "image_url": "",
+    "base_price": 130000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "denim"
+    ],
+    "recommended_fabrics": [
+      "Denim"
+    ],
+    "fabric_prices": {
+      "denim": 130000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Berkerah",
+      "Bahan Denim",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr019"
+    ],
+    "pricing_status": "terkunci"
+  },
+  {
+    "id": 19,
+    "product_code": "PR020",
+    "slug": "celana-dryfit-pendek-lapis-jaring",
+    "name": "Pendek Lapis Jaring – Dryfit",
+    "category": "celana",
+    "category_name": "Celana",
+    "model": "Pendek Lapis Jaring",
+    "material": "Dryfit",
+    "material_code": "dryfit",
+    "description": "Pendek Lapis Jaring berbahan Dryfit untuk kategori Celana.",
+    "image_url": "",
+    "base_price": 75000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "dryfit"
+    ],
+    "recommended_fabrics": [
+      "Dryfit"
+    ],
+    "fabric_prices": {
+      "dryfit": 75000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Pendek Lapis Jaring",
+      "Bahan Dryfit",
+      "Layanan: ongkos_proses"
+    ],
+    "aliases": [
+      "pr020"
+    ],
+    "pricing_status": "terkunci"
+  },
+  {
+    "id": 20,
+    "product_code": "PR022",
+    "slug": "celana-nylon-boardshort-kargo",
+    "name": "Boardshort Kargo – Nylon",
+    "category": "celana",
+    "category_name": "Celana",
+    "model": "Boardshort Kargo",
+    "material": "Nylon",
+    "material_code": "nylon",
+    "description": "Boardshort Kargo berbahan Nylon untuk kategori Celana.",
+    "image_url": "",
+    "base_price": 90000,
+    "min_order": 1,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "nylon"
+    ],
+    "recommended_fabrics": [
+      "Nylon"
+    ],
+    "fabric_prices": {
+      "nylon": 90000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 3,
+    "estimated_days_max": 7,
+    "highlights": [
+      "Model Boardshort Kargo",
+      "Bahan Nylon",
+      "Layanan: stok"
+    ],
+    "aliases": [
+      "pr022"
+    ],
+    "pricing_status": "perlu_konfirmasi"
+  },
+  {
+    "id": 21,
+    "product_code": "PR023",
+    "slug": "kemeja-drill-lengan-pendek",
+    "name": "Lengan Pendek – Drill",
+    "category": "kemeja",
+    "category_name": "Kemeja",
+    "model": "Lengan Pendek",
+    "material": "Drill",
+    "material_code": "drill",
+    "description": "Lengan Pendek berbahan Drill untuk kategori Kemeja.",
+    "image_url": "",
+    "base_price": 100000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "drill"
+    ],
+    "recommended_fabrics": [
+      "Drill"
+    ],
+    "fabric_prices": {
+      "drill": 100000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Lengan Pendek",
+      "Bahan Drill",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr023"
+    ],
+    "pricing_status": "terkunci"
+  },
+  {
+    "id": 22,
+    "product_code": "PR024",
+    "slug": "jaket-fleece-klasik",
+    "name": "Klasik – Fleece",
+    "category": "jaket",
+    "category_name": "Jaket",
+    "model": "Klasik",
+    "material": "Fleece",
+    "material_code": "fleece",
+    "description": "Klasik berbahan Fleece untuk kategori Jaket.",
+    "image_url": "",
+    "base_price": 164000,
+    "min_order": 12,
+    "is_featured": true,
+    "compatible_fabrics": [
+      "fleece"
+    ],
+    "recommended_fabrics": [
+      "Fleece"
+    ],
+    "fabric_prices": {
+      "fleece": 164000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Klasik",
+      "Bahan Fleece",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr024"
+    ],
+    "pricing_status": "terkunci"
+  },
+  {
+    "id": 23,
+    "product_code": "PR025",
+    "slug": "jaket-fleece-hoodie-ritsleting",
+    "name": "Hoodie Ritsleting – Fleece",
+    "category": "jaket",
+    "category_name": "Jaket",
+    "model": "Hoodie Ritsleting",
+    "material": "Fleece",
+    "material_code": "fleece",
+    "description": "Hoodie Ritsleting berbahan Fleece untuk kategori Jaket.",
+    "image_url": "",
+    "base_price": 173000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "fleece"
+    ],
+    "recommended_fabrics": [
+      "Fleece"
+    ],
+    "fabric_prices": {
+      "fleece": 173000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Hoodie Ritsleting",
+      "Bahan Fleece",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr025"
+    ],
+    "pricing_status": "terkunci"
+  },
+  {
+    "id": 24,
+    "product_code": "PR026",
+    "slug": "jaket-fleece-kerah-tinggi",
+    "name": "Kerah Tinggi – Fleece",
+    "category": "jaket",
+    "category_name": "Jaket",
+    "model": "Kerah Tinggi",
+    "material": "Fleece",
+    "material_code": "fleece",
+    "description": "Kerah Tinggi berbahan Fleece untuk kategori Jaket.",
+    "image_url": "",
+    "base_price": 173000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "fleece"
+    ],
+    "recommended_fabrics": [
+      "Fleece"
+    ],
+    "fabric_prices": {
+      "fleece": 173000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Kerah Tinggi",
+      "Bahan Fleece",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr026"
+    ],
+    "pricing_status": "terkunci"
+  },
+  {
+    "id": 25,
+    "product_code": "PR027",
+    "slug": "kemeja-american-drill-lengan-panjang",
+    "name": "Lengan Panjang – American drill",
+    "category": "kemeja",
+    "category_name": "Kemeja",
+    "model": "Lengan Panjang",
+    "material": "American drill",
+    "material_code": "american-drill",
+    "description": "Lengan Panjang berbahan American drill untuk kategori Kemeja.",
+    "image_url": "",
+    "base_price": 130000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "american-drill"
+    ],
+    "recommended_fabrics": [
+      "American drill"
+    ],
+    "fabric_prices": {
+      "american-drill": 130000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Lengan Panjang",
+      "Bahan American drill",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr027"
+    ],
+    "pricing_status": "terkunci"
+  },
+  {
+    "id": 26,
+    "product_code": "PR028",
+    "slug": "kemeja-linen-summer",
+    "name": "Summer – Linen",
+    "category": "kemeja",
+    "category_name": "Kemeja",
+    "model": "Summer",
+    "material": "Linen",
+    "material_code": "linen",
+    "description": "Summer berbahan Linen untuk kategori Kemeja.",
+    "image_url": "",
+    "base_price": 150000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "linen"
+    ],
+    "recommended_fabrics": [
+      "Linen"
+    ],
+    "fabric_prices": {
+      "linen": 150000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Summer",
+      "Bahan Linen",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr028"
+    ],
+    "pricing_status": "estimasi_pasar"
+  },
+  {
+    "id": 27,
+    "product_code": "PR029",
+    "slug": "kemeja-american-drill-pdh",
+    "name": "PDH – American drill",
+    "category": "kemeja",
+    "category_name": "Kemeja",
+    "model": "PDH",
+    "material": "American drill",
+    "material_code": "american-drill",
+    "description": "PDH berbahan American drill untuk kategori Kemeja.",
+    "image_url": "",
+    "base_price": 100000,
+    "min_order": 12,
+    "is_featured": true,
+    "compatible_fabrics": [
+      "american-drill"
+    ],
+    "recommended_fabrics": [
+      "American drill"
+    ],
+    "fabric_prices": {
+      "american-drill": 100000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model PDH",
+      "Bahan American drill",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr029"
+    ],
+    "pricing_status": "estimasi_pasar"
+  },
+  {
+    "id": 28,
+    "product_code": "PR030",
+    "slug": "jaket-fleece-hoodie",
+    "name": "Hoodie – Fleece",
+    "category": "jaket",
+    "category_name": "Jaket",
+    "model": "Hoodie",
+    "material": "Fleece",
+    "material_code": "fleece",
+    "description": "Hoodie berbahan Fleece untuk kategori Jaket.",
+    "image_url": "",
+    "base_price": 130000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "fleece"
+    ],
+    "recommended_fabrics": [
+      "Fleece"
+    ],
+    "fabric_prices": {
+      "fleece": 130000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Hoodie",
+      "Bahan Fleece",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr030"
+    ],
+    "pricing_status": "terkunci"
+  },
+  {
+    "id": 29,
+    "product_code": "PR031",
+    "slug": "kemeja-american-drill-seragam-hotel",
+    "name": "Seragam Hotel – American drill",
+    "category": "kemeja",
+    "category_name": "Kemeja",
+    "model": "Seragam Hotel",
+    "material": "American drill",
+    "material_code": "american-drill",
+    "description": "Seragam Hotel berbahan American drill untuk kategori Kemeja.",
+    "image_url": "",
+    "base_price": 135000,
+    "min_order": 12,
+    "is_featured": true,
+    "compatible_fabrics": [
+      "american-drill"
+    ],
+    "recommended_fabrics": [
+      "American drill"
+    ],
+    "fabric_prices": {
+      "american-drill": 135000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Seragam Hotel",
+      "Bahan American drill",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr031"
+    ],
+    "pricing_status": "estimasi_pasar"
+  },
+  {
+    "id": 30,
+    "product_code": "PR033",
+    "slug": "celana-twill-chinos",
+    "name": "Chinos – Twill",
+    "category": "celana",
+    "category_name": "Celana",
+    "model": "Chinos",
+    "material": "Twill",
+    "material_code": "twill",
+    "description": "Chinos berbahan Twill untuk kategori Celana.",
+    "image_url": "",
+    "base_price": 75000,
+    "min_order": 12,
+    "is_featured": false,
+    "compatible_fabrics": [
+      "twill"
+    ],
+    "recommended_fabrics": [
+      "Twill"
+    ],
+    "fabric_prices": {
+      "twill": 75000
+    },
+    "default_print_method": "polos",
+    "supports_long_sleeve": false,
+    "supports_zipper": false,
+    "estimated_days_min": 14,
+    "estimated_days_max": 21,
+    "highlights": [
+      "Model Chinos",
+      "Bahan Twill",
+      "Layanan: produksi"
+    ],
+    "aliases": [
+      "pr033"
+    ],
+    "pricing_status": "estimasi_faq"
+  }
+].map((product) => ({
+  ...product,
+  img: resolveProductImage(product),
+}));
+
+export const FALLBACK_CATEGORIES = CATEGORY_ORDER.map((label) => ({
+  name: label,
+  label,
+  text: CATEGORY_TEXT[label] ?? '',
+  img: resolveCategoryImage(label),
+}));
 
 export const FALLBACK_FABRICS = [
   {
-    code: 'combed-30s',
-    name: 'Cotton Combed 30s',
-    category_suitability: ['kaos'],
-    thickness: 'Ringan (140-150 gsm)',
-    characteristics:
-      '100% serat kapas murni, halus, ringan, adem, dan menyerap keringat dengan baik.',
-    gsm: '140-150 gsm',
-    best_for:
-      'Kaos event, kaos distro, merchandise, dan pemakaian harian tropis.',
-    price_modifier: 0,
+    "id": 1,
+    "code": "american-drill",
+    "name": "American drill",
+    "category_suitability": [
+      "kemeja"
+    ],
+    "thickness": "",
+    "characteristics": "Bahan American drill untuk produk Kemeja.",
+    "gsm": "",
+    "best_for": "Lengan Panjang, PDH, Seragam Hotel",
+    "price_modifier": 0
   },
   {
-    code: 'combed-24s',
-    name: 'Cotton Combed 24s',
-    category_suitability: ['kaos', 'polo'],
-    thickness: 'Sedang (170-185 gsm)',
-    characteristics:
-      'Ketebalan sedang (bestseller), tidak menerawang, tetap adem, dan jatuh rapi di badan.',
-    gsm: '170-185 gsm',
-    best_for: 'Kaos komunitas, seragam kasual perusahaan, kaos brand premium.',
-    price_modifier: 0,
+    "id": 2,
+    "code": "canvas",
+    "name": "Canvas",
+    "category_suitability": [
+      "celana"
+    ],
+    "thickness": "",
+    "characteristics": "Bahan Canvas untuk produk Celana.",
+    "gsm": "",
+    "best_for": "Boardshort Kargo, Carpenter",
+    "price_modifier": 0
   },
   {
-    code: 'combed-20s',
-    name: 'Cotton Combed 20s',
-    category_suitability: ['kaos'],
-    thickness: 'Tebal (190-210 gsm)',
-    characteristics:
-      'Paling tebal di lini combed, struktur kokoh, awet dicuci berulang kali.',
-    gsm: '190-210 gsm',
-    best_for: 'Kaos oversize, kaos kerja lapangan ringan, streetwear.',
-    price_modifier: 0,
+    "id": 3,
+    "code": "corduroy",
+    "name": "Corduroy",
+    "category_suitability": [
+      "celana"
+    ],
+    "thickness": "",
+    "characteristics": "Bahan Corduroy untuk produk Celana.",
+    "gsm": "",
+    "best_for": "Jorts",
+    "price_modifier": 0
   },
   {
-    code: 'cotton-bamboo',
-    name: 'Cotton Bamboo 30s',
-    category_suitability: ['kaos'],
-    thickness: 'Ringan (150-160 gsm)',
-    characteristics:
-      'Campuran katun & serat bambu, super lembut, antibakteri alami, anti-bau, ekstra sejuk.',
-    gsm: '150-160 gsm',
-    best_for: 'Kaos eksklusif, executive gift, brand fashion sensitif kulit.',
-    price_modifier: 0,
+    "id": 4,
+    "code": "cotton-poplin",
+    "name": "Cotton Poplin",
+    "category_suitability": [
+      "kemeja"
+    ],
+    "thickness": "",
+    "characteristics": "Bahan Cotton Poplin untuk produk Kemeja.",
+    "gsm": "",
+    "best_for": "Lengan Pendek",
+    "price_modifier": 0
   },
   {
-    code: 'lacoste-cvc',
-    name: 'Lacoste CVC Pique',
-    category_suitability: ['polo'],
-    thickness: 'Sedang-Tebal (200-220 gsm)',
-    characteristics:
-      'Rajutan berpori segi enam khas polo, rapi, tidak mudah melar atau menyusut.',
-    gsm: '200-220 gsm',
-    best_for: 'Polo shirt seragam kantor, panitia event, komunitas otomotif.',
-    price_modifier: 0,
+    "id": 5,
+    "code": "denim",
+    "name": "Denim",
+    "category_suitability": [
+      "celana",
+      "jaket"
+    ],
+    "thickness": "",
+    "characteristics": "Bahan Denim untuk produk Celana, Jaket.",
+    "gsm": "",
+    "best_for": "Jeans Benang Putih, Jeans Wash, Berkerah",
+    "price_modifier": 0
   },
   {
-    code: 'lacoste-cotton',
-    name: 'Lacoste Cotton 100%',
-    category_suitability: ['polo'],
-    thickness: 'Tebal (210-230 gsm)',
-    characteristics:
-      'Lebih lembut dan lebih dingin dibanding CVC karena 100% katun.',
-    gsm: '210-230 gsm',
-    best_for:
-      'Polo shirt premium, seragam hospitality & golf/corporate gift.',
-    price_modifier: 0,
+    "id": 6,
+    "code": "denim-spandex",
+    "name": "Denim Spandex",
+    "category_suitability": [
+      "celana"
+    ],
+    "thickness": "",
+    "characteristics": "Bahan Denim Spandex untuk produk Celana.",
+    "gsm": "",
+    "best_for": "Cutbray Tali Samping",
+    "price_modifier": 0
   },
   {
-    code: 'american-drill',
-    name: 'American Drill 1919',
-    category_suitability: ['kemeja', 'seragam', 'totebag'],
-    thickness: 'Tebal (220-240 gsm)',
-    characteristics:
-      'Tenunan twill diagonal kuat, tidak mudah kusut, tekstur tegas & profesional.',
-    gsm: '220-240 gsm',
-    best_for:
-      'Kemeja PDH, seragam kerja, almamater ekonomis, dan totebag tebal.',
-    price_modifier: 0,
+    "id": 7,
+    "code": "drill",
+    "name": "Drill",
+    "category_suitability": [
+      "kemeja"
+    ],
+    "thickness": "",
+    "characteristics": "Bahan Drill untuk produk Kemeja.",
+    "gsm": "",
+    "best_for": "Lengan Pendek",
+    "price_modifier": 0
   },
   {
-    code: 'nagata-drill',
-    name: 'Nagata / Japan Drill',
-    category_suitability: ['kemeja', 'seragam'],
-    thickness: 'Tebal (230-250 gsm)',
-    characteristics:
-      'Kadar katun tinggi, lebih adem dan halus dibanding American Drill, warna awet.',
-    gsm: '230-250 gsm',
-    best_for: 'Kemeja PDH/PDL premium, seragam organisasi, jas almamater.',
-    price_modifier: 0,
+    "id": 8,
+    "code": "dryfit",
+    "name": "Dryfit",
+    "category_suitability": [
+      "celana"
+    ],
+    "thickness": "",
+    "characteristics": "Bahan Dryfit untuk produk Celana.",
+    "gsm": "",
+    "best_for": "Pendek Bergaris, Pendek Lapis Jaring",
+    "price_modifier": 0
   },
   {
-    code: 'ripstop',
-    name: 'Ripstop Kotak-Kotak',
-    category_suitability: ['kemeja', 'seragam'],
-    thickness: 'Sedang-Tebal (200-220 gsm)',
-    characteristics:
-      'Pola kotak penguat benang anti-sobek, ringan, cepat kering, tangguh di lapangan.',
-    gsm: '200-220 gsm',
-    best_for: 'Kemeja PDL outdoor, seragam teknik/tambang, wearpack ringan.',
-    price_modifier: 0,
+    "id": 9,
+    "code": "fleece",
+    "name": "Fleece",
+    "category_suitability": [
+      "celana",
+      "jaket"
+    ],
+    "thickness": "",
+    "characteristics": "Bahan Fleece untuk produk Celana, Jaket.",
+    "gsm": "",
+    "best_for": "Jorts, Hoodie, Hoodie Ritsleting, Kerah Tinggi, Klasik",
+    "price_modifier": 0
   },
   {
-    code: 'cotton-fleece',
-    name: 'Cotton Fleece',
-    category_suitability: ['jaket'],
-    thickness: 'Sangat Tebal (280-330 gsm)',
-    characteristics:
-      'Luar halus rata, dalam berbulu lembut & hangat, empuk serta nyaman.',
-    gsm: '280-330 gsm',
-    best_for: 'Hoodie pullover, zipper hoodie, crewneck, dan jaket varsity.',
-    price_modifier: 0,
+    "id": 10,
+    "code": "linen",
+    "name": "Linen",
+    "category_suitability": [
+      "kemeja"
+    ],
+    "thickness": "",
+    "characteristics": "Bahan Linen untuk produk Kemeja.",
+    "gsm": "",
+    "best_for": "Summer",
+    "price_modifier": 0
   },
   {
-    code: 'baby-terry',
-    name: 'Baby Terry',
-    category_suitability: ['jaket'],
-    thickness: 'Tebal (240-260 gsm)',
-    characteristics:
-      'Bagian dalam berloop (tidak berbulu tebal), lebih ringan dan tidak gerah.',
-    gsm: '240-260 gsm',
-    best_for: 'Sweater/hoodie harian untuk cuaca hangat & seragam santai.',
-    price_modifier: 0,
+    "id": 11,
+    "code": "microfiber",
+    "name": "Microfiber",
+    "category_suitability": [
+      "celana"
+    ],
+    "thickness": "",
+    "characteristics": "Bahan Microfiber untuk produk Celana.",
+    "gsm": "",
+    "best_for": "Boardshort",
+    "price_modifier": 0
   },
   {
-    code: 'taslan-balon',
-    name: 'Taslan / Parasut Micro',
-    category_suitability: ['jaket'],
-    thickness: 'Ringan (140-170 gsm)',
-    characteristics:
-      'Tahan angin (windproof) dan tahan percikan air (water-repellent), ringan.',
-    gsm: '140-170 gsm',
-    best_for: 'Jaket coach, bomber, jaket motor/touring, dan jaket outdoor.',
-    price_modifier: 0,
+    "id": 12,
+    "code": "nylon",
+    "name": "Nylon",
+    "category_suitability": [
+      "celana"
+    ],
+    "thickness": "",
+    "characteristics": "Bahan Nylon untuk produk Celana.",
+    "gsm": "",
+    "best_for": "Boardshort Kargo",
+    "price_modifier": 0
   },
   {
-    code: 'dryfit-milano',
-    name: 'Dryfit Milano / Benzema',
-    category_suitability: ['seragam'],
-    thickness: 'Ringan (150-170 gsm)',
-    characteristics:
-      'Berpori zig-zag/heksagonal, sangat ringan, quick-dry, menyerap dan melepas keringat cepat.',
-    gsm: '150-170 gsm',
-    best_for: 'Jersey futsal, sepak bola, lari, sepeda, dan esports full print.',
-    price_modifier: 0,
+    "id": 13,
+    "code": "parachute",
+    "name": "Parachute",
+    "category_suitability": [
+      "jaket"
+    ],
+    "thickness": "",
+    "characteristics": "Bahan Parachute untuk produk Jaket.",
+    "gsm": "",
+    "best_for": "Windbreaker",
+    "price_modifier": 0
   },
   {
-    code: 'canvas-marsoto',
-    name: 'Canvas Marsoto / Twill',
-    category_suitability: ['jaket', 'seragam', 'totebag'],
-    thickness: 'Sangat Tebal (260-300 gsm)',
-    characteristics:
-      'Serat kanvas tebal, kokoh, dan bertekstur natural yang kuat menahan beban.',
-    gsm: '260-300 gsm',
-    best_for: 'Totebag seminar/brand, goodiebag, apron, dan jaket canvas.',
-    price_modifier: 0,
+    "id": 14,
+    "code": "stretch-denim",
+    "name": "Stretch Denim",
+    "category_suitability": [
+      "celana"
+    ],
+    "thickness": "",
+    "characteristics": "Bahan Stretch Denim untuk produk Celana.",
+    "gsm": "",
+    "best_for": "Cutbray Bersabuk, Cutbray Tali Depan",
+    "price_modifier": 0
   },
-]
+  {
+    "id": 15,
+    "code": "terry",
+    "name": "Terry",
+    "category_suitability": [
+      "celana"
+    ],
+    "thickness": "",
+    "characteristics": "Bahan Terry untuk produk Celana.",
+    "gsm": "",
+    "best_for": "Klasik",
+    "price_modifier": 0
+  },
+  {
+    "id": 16,
+    "code": "twill",
+    "name": "Twill",
+    "category_suitability": [
+      "celana"
+    ],
+    "thickness": "",
+    "characteristics": "Bahan Twill untuk produk Celana.",
+    "gsm": "",
+    "best_for": "Boardshort, Boardshort Bersabuk, Boardshort Kargo, Chinos",
+    "price_modifier": 0
+  }
+];
 
-// Hanya untuk tampilan/metode fallback saat backend offline.
 export const PRINT_METHODS = {
-  polos: { id: 'polos', name: 'Polos (Tanpa Sablon/Bordir)', pricePerUnit: 0 },
-  'sablon-rubber': {
-    id: 'sablon-rubber',
-    name: 'Sablon Rubber (1 Sisi)',
-    pricePerUnit: 10000,
+  "polos": {
+    "id": "polos",
+    "name": "Polos (Tanpa Bordir)",
+    "pricePerUnit": 0,
+    "minRecommendedQty": 1,
+    "description": "Produk tanpa tambahan jasa bordir."
   },
-  'sablon-dtf': {
-    id: 'sablon-dtf',
-    name: 'Sablon DTF Full Color (1 Sisi)',
-    pricePerUnit: 12000,
-  },
-  'sablon-plastisol': {
-    id: 'sablon-plastisol',
-    name: 'Sablon Plastisol (1 Sisi)',
-    pricePerUnit: 15000,
-  },
-  'sablon-discharge': {
-    id: 'sablon-discharge',
-    name: 'Sablon Discharge (1 Sisi)',
-    pricePerUnit: 18000,
-  },
-  'bordir-standar': {
-    id: 'bordir-standar',
-    name: 'Bordir Komputer Standar (1-2 Titik)',
-    pricePerUnit: 15000,
-  },
-  'bordir-timbul': {
-    id: 'bordir-timbul',
-    name: 'Bordir Komputer 3D / Timbul',
-    pricePerUnit: 22000,
-  },
-  'full-sublim': {
-    id: 'full-sublim',
-    name: 'Printing Sublimasi Full Body',
-    pricePerUnit: 20000,
-  },
-}
+  "bordir-standar": {
+    "id": "bordir-standar",
+    "name": "Bordir Komputer (Rp15.000/pcs + file desain)",
+    "pricePerUnit": 15000,
+    "minRecommendedQty": 12,
+    "description": "Jasa bordir Rp15.000/pcs dan biaya file Rp35.000/desain untuk pesanan 1–100 pcs (gratis mulai 101 pcs)."
+  }
+};
 
-// Tier diskon kanonik backend (5/10/15/20%) untuk mode offline.
 export const FALLBACK_DISCOUNT_TIERS = [
-  { minQty: 1, maxQty: 11, discountPercent: 0, label: 'Di bawah MOQ (< 12 pcs)' },
-  { minQty: 12, maxQty: 23, discountPercent: 0, label: 'Standar (12-23 pcs)' },
-  { minQty: 24, maxQty: 49, discountPercent: 5, label: 'Grosir Tier 1 (24-49 pcs, Diskon 5%)' },
-  { minQty: 50, maxQty: 99, discountPercent: 10, label: 'Grosir Tier 2 (50-99 pcs, Diskon 10%)' },
-  { minQty: 100, maxQty: 249, discountPercent: 15, label: 'Korporat (100-249 pcs, Diskon 15%)' },
-  { minQty: 250, maxQty: Infinity, discountPercent: 20, label: 'Partai Besar (250+ pcs, Diskon 20%)' },
-]
+  {
+    "minQty": 1,
+    "maxQty": null,
+    "discountPercent": 0,
+    "estimatedDays": "14-21 hari kerja",
+    "label": "Tarif dataset DS (tanpa diskon volume)"
+  }
+];
 
 export function getFallbackDiscountTier(quantity) {
   const qty = Number(quantity) || 0
   for (let index = FALLBACK_DISCOUNT_TIERS.length - 1; index >= 0; index -= 1) {
-    if (qty >= FALLBACK_DISCOUNT_TIERS[index].minQty) {
-      return FALLBACK_DISCOUNT_TIERS[index]
+    const tier = FALLBACK_DISCOUNT_TIERS[index]
+    if (qty >= tier.minQty && (tier.maxQty == null || qty <= tier.maxQty)) {
+      return tier
     }
   }
   return FALLBACK_DISCOUNT_TIERS[0]

@@ -14,9 +14,9 @@ function Stat({ to, dark, label, value, sub, small }) {
   }`
   const inner = (
     <>
-      <span className={`mono-label ${dark ? '!text-subtle' : ''}`}>{label}</span>
+      <span className={dark ? 'font-mono text-[11px] uppercase tracking-[0.12em] text-white/70' : 'mono-label'}>{label}</span>
       <span className={`font-serif leading-none tabular-nums ${small ? 'text-[clamp(28px,2.6vw,36px)]' : 'text-[clamp(38px,3.4vw,48px)]'}`}>{value}</span>
-      <span className={`text-[12px] ${dark ? 'text-subtle' : 'text-muted'}`}>{sub}</span>
+      <span className={`text-[12px] ${dark ? 'text-white/70' : 'text-muted'}`}>{sub}</span>
     </>
   )
   return to ? <Link to={to} className={cls}>{inner}</Link> : <div className={cls}>{inner}</div>
@@ -42,16 +42,20 @@ export default function DashboardPage() {
 
       {/* Banner gelap ala section website */}
       <section className="relative mb-6 overflow-hidden border border-ink bg-gradient-to-r from-night via-night-2 to-muted px-8 py-8 text-surface">
-        <Eyebrow className="!text-subtle">Ringkasan</Eyebrow>
+        <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-white/70">Ringkasan</p>
         <Heading size="text-[clamp(28px,3vw,40px)]" className="mt-2 max-w-[26ch]">
           Halo, {user?.name || 'Admin'}. <em>Ini kabar</em> Ken Konveksi hari ini.
         </Heading>
-        <p className="mt-3 max-w-[56ch] text-[14px] text-rule">
-          {orders.length} pesanan tercatat · {count('menunggu')} menunggu pembayaran · {products.length} produk di katalog server · {fabrics.length} jenis bahan.
+        <p className="mt-3 max-w-[56ch] text-[14px] text-white/80">
+          {orders.length} pesanan lokal tercatat · {count('menunggu')} menunggu pembayaran · {products.length} produk {status === 'offline' ? 'snapshot offline' : 'katalog server'} · {fabrics.length} jenis bahan.
         </p>
         <Doodle dark size={120} className="right-10 top-4 hidden rotate-[-8deg] md:block" />
         <Doodle dark size={84} className="bottom-2 right-44 hidden rotate-[10deg] md:block" />
       </section>
+
+      <Notice className="mb-6">
+        <b className="text-ink">Sumber data:</b> pesanan, status, dan total penjualan dihitung dari penyimpanan lokal browser admin ini (localStorage), belum tersinkron ke backend. Jumlah produk dan bahan mengikuti katalog backend{status === 'offline' ? ' (snapshot offline)' : ''}.
+      </Notice>
 
       {status === 'offline' && (
         <Notice tone="warn" className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -71,7 +75,7 @@ export default function DashboardPage() {
         <section className="card">
           <div className="flex items-center justify-between gap-3 border-b border-ink px-5 py-4">
             <div>
-              <Eyebrow>Terbaru</Eyebrow>
+              <Eyebrow>Terbaru · Data lokal</Eyebrow>
               <Heading size="text-2xl" className="mt-1">Pesanan terbaru</Heading>
             </div>
             <Btn as={Link} to="/orders" variant="outline" size="sm">Lihat semua <ArrowRight size={13} /></Btn>
@@ -83,7 +87,7 @@ export default function DashboardPage() {
                   <div>
                     <b className="text-[14px]">{o.customer}</b>
                     <div className="text-[12px] text-muted">{o.productName} · {o.qty} pcs</div>
-                    <div className="font-mono text-[10px] text-muted">{o.id} · {fmtDate(o.createdAt)}</div>
+                    <div className="font-mono text-[11px] text-muted">{o.id} · {fmtDate(o.createdAt)}</div>
                   </div>
                   <div className="grid justify-items-end gap-1.5">
                     <b className="whitespace-nowrap font-mono text-[13px]">{o.total ? rupiah(o.total) : '—'}</b>
@@ -99,7 +103,7 @@ export default function DashboardPage() {
 
         <div className="grid gap-6">
           <section className="card p-5">
-            <Eyebrow>Status</Eyebrow>
+            <Eyebrow>Status · Data lokal</Eyebrow>
             <Heading size="text-2xl" className="mb-4 mt-1">Alur pesanan</Heading>
             <div className="grid gap-3">
               {STATUSES.map((s) => (
@@ -123,7 +127,7 @@ export default function DashboardPage() {
                 {status === 'online' ? 'Terhubung' : status === 'offline' ? 'Offline' : 'Memeriksa…'}
               </dd>
               {health?.version && (<><dt className="text-muted">Versi</dt><dd>{health.version}</dd></>)}
-              {health?.environment && (<><dt className="text-muted">Environment</dt><dd>{health.environment}</dd></>)}
+              {health?.environment && (<><dt className="text-muted">Lingkungan</dt><dd>{health.environment}</dd></>)}
               <dt className="text-muted">Draft produk</dt>
               <dd>{drafts.length} belum masuk katalog server</dd>
             </dl>
@@ -137,20 +141,25 @@ export default function DashboardPage() {
             <Eyebrow>Analitik · Streamlit</Eyebrow>
             <Heading size="text-2xl" className="mt-1">Analisis usaha</Heading>
           </div>
-          <Btn as={Link} to="/analytics" size="sm">Buka dashboard <ArrowRight size={13} /></Btn>
+          <Btn as={Link} to="/analytics" size="sm">Buka layar penuh <ArrowRight size={13} /></Btn>
         </div>
-        <div className="relative h-80 overflow-hidden bg-white">
-          <Link to="/analytics" className="absolute inset-0 z-10" aria-label="Buka halaman Analisis Usaha" />
-          {!frameLoaded && <div className="absolute inset-0 grid place-items-center bg-surface"><Spinner /></div>}
+        <div className="relative bg-white">
+          {!frameLoaded && (
+            <div className="pointer-events-none absolute inset-0 grid place-items-center bg-surface">
+              <Spinner />
+            </div>
+          )}
           <iframe
             src={CONFIG.streamlitUrl}
-            title="Pratinjau Dashboard Analitik KenKonveksi"
+            title="Analisis Usaha Ken Konveksi (Streamlit)"
             loading="lazy"
             onLoad={() => setFrameLoaded(true)}
-            className="pointer-events-none h-80 w-full"
-            style={{ border: 'none' }}
+            className="block h-[460px] w-full border-0 sm:h-[520px]"
           />
         </div>
+        <p className="border-t border-rule px-5 py-3 text-[12px] text-muted">
+          Catatan: dashboard Streamlit memakai dataset analitik tersendiri, terpisah dari data pesanan, draft, atau Portofolio yang tersimpan di database backend. Embed bisa digulir langsung; jika terasa sempit atau lambat dimuat, gunakan tombol "Buka layar penuh".
+        </p>
       </section>
     </>
   )

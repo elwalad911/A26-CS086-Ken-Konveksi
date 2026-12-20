@@ -1,15 +1,20 @@
 #!/usr/bin/env node
 /**
- * Seed katalog PostgreSQL dari sumber kanonik (`src/data/catalog.js`).
+ * Seed katalog PostgreSQL dari dataset DS (sumber tunggal `src/data/catalog.js`
+ * yang digenerate dari `ai-ml/data/*.csv`).
  *
  * Pemakaian:
  *   npm run db:init
  *
- * Prasyarat: migration Supabase (schema 8 tabel + `public.users`) sudah
- * diterapkan. Script tidak lagi membuat schema/auto-DDL.
+ * Prasyarat: migration Supabase sudah diterapkan (`npm run db:migrate`).
+ * Script tidak membuat schema/auto-DDL dan tidak mengunggah foto produk.
+ * Foto produk diunggah terpisah lewat `scripts/uploadCatalogImages.js`.
  *
- * Aman dijalankan berulang (idempotent): seluruh seed katalog berjalan dalam
- * satu transaksi dan memakai ON CONFLICT sesuai constraint/index live.
+ * Aman dijalankan berulang (idempotent):
+ * - kategori/bahan/produk DS di-upsert berdasarkan slug/code/product_code;
+ * - produk template lama dinonaktifkan (soft-delete, bukan dihapus);
+ * - aturan harga DS di-upsert berdasarkan `rule_code` (RLxxx);
+ * - gambar `placehold.co` dibersihkan dari `product_images`.
  */
 
 const path = require('node:path');
@@ -21,8 +26,10 @@ require('dotenv').config({
 
 const postgres = require('../src/services/database/postgres');
 const {
+  CATEGORIES,
+  FABRICS,
   PRODUCTS,
-  FABRICS
+  PRICING_RULES
 } = require('../src/data/catalog');
 const { seedAdmin } = require('./seedAdmin');
 
@@ -39,50 +46,28 @@ const REQUIRED_TABLES = [
   'order_notes'
 ];
 
-// Seluruh kategori kanonik agar db:init aman dijalankan setelah migrate fresh.
-const CATEGORIES = [
-  {
-    slug: 'kemeja',
-    name: 'Kemeja',
-    description: 'Produk kemeja PDH/PDL dan seragam kerja custom.',
-    sort_order: 1
-  },
-  {
-    slug: 'jaket',
-    name: 'Jaket',
-    description: 'Produk hoodie, varsity, coach, dan bomber custom.',
-    sort_order: 2
-  },
-  {
-    slug: 'seragam',
-    name: 'Seragam',
-    description: 'Produk jersey olahraga, almamater, dan wearpack custom.',
-    sort_order: 3
-  },
-  {
-    slug: 'kaos',
-    name: 'Kaos',
-    description: 'Produk kaos custom.',
-    sort_order: 4
-  },
-  {
-    slug: 'polo',
-    name: 'Polo',
-    description: 'Produk polo shirt custom.',
-    sort_order: 5
-  },
-  {
-    slug: 'totebag',
-    name: 'Totebag',
-    description: 'Produk totebag custom.',
-    sort_order: 6
-  }
+const OLD_TEMPLATE_SLUGS = [
+  'kaos-oblong',
+  'polo-shirt',
+  'kemeja-pdh',
+  'kemeja-pdl',
+  'hoodie',
+  'jaket-varsity',
+  'jersey-printing',
+  'almamater-wearpack',
+  'totebag'
 ];
 
-const PRICING_NOTES =
-  'Seed harga dasar dari backend/src/data/catalog.js (fabricPrices)';
-const PRICING_SOURCE_NOTE =
-  'Diselaraskan dari katalog kanonik repo; perlu verifikasi owner';
+const DS_SOURCE_NOTE =
+  'Diselaraskan dari dataset DS (ai-ml/data/aturan_harga_tunggal.csv)';
+
+function mapSourceType(statusRule) {
+  if (statusRule === 'estimasi_pasar') return 'public';
+  if (statusRule === 'estimasi_faq' || statusRule === 'estimasi_simulasi') {
+    return 'synthetic';
+  }
+  return 'owner';
+}
 
 async function assertRequiredTables(client) {
   const { rows } = await client.query(
@@ -113,7 +98,7 @@ async function seedCategories(client) {
          name = EXCLUDED.name,
          description = EXCLUDED.description,
          sort_order = EXCLUDED.sort_order,
-         is_active = EXCLUDED.is_active,
+         is_active = true,
          updated_at = now()`,
       [
         category.name,
@@ -123,59 +108,74 @@ async function seedCategories(client) {
       ]
     );
   }
+
+  const activeSlugs = CATEGORIES.map((category) => category.slug);
+  await client.query(
+    `UPDATE public.categories
+        SET is_active = false, updated_at = now()
+      WHERE slug <> ALL($1::text[]) AND is_active = true`,
+    [activeSlugs]
+  );
 }
 
 async function seedMaterials(client) {
   for (const fabric of FABRICS) {
     await client.query(
       `INSERT INTO public.materials
-         (id, code, name, description, characteristics, usage_notes,
+         (code, name, description, characteristics, usage_notes,
           category_suitability, thickness, gsm, best_for, is_active)
-       VALUES ($1, $2, $3, NULL, $4, NULL, $5::text[], $6, $7, $8, true)
+       VALUES ($1, $2, NULL, $3, NULL, $4::text[], $5, $6, $7, true)
        ON CONFLICT (code) DO UPDATE SET
          name = EXCLUDED.name,
-         description = COALESCE(public.materials.description, EXCLUDED.description),
          characteristics = EXCLUDED.characteristics,
-         usage_notes = COALESCE(public.materials.usage_notes, EXCLUDED.usage_notes),
          category_suitability = EXCLUDED.category_suitability,
          thickness = EXCLUDED.thickness,
          gsm = EXCLUDED.gsm,
          best_for = EXCLUDED.best_for,
-         is_active = EXCLUDED.is_active,
+         is_active = true,
          updated_at = now()`,
       [
-        fabric.id,
         fabric.code,
         fabric.name,
         fabric.characteristics,
         fabric.category_suitability ?? [],
-        fabric.thickness,
-        fabric.gsm,
-        fabric.bestFor
+        fabric.thickness ?? '',
+        fabric.gsm ?? '',
+        fabric.bestFor ?? ''
       ]
     );
   }
+
+  const activeCodes = FABRICS.map((fabric) => fabric.code);
+  await client.query(
+    `UPDATE public.materials
+        SET is_active = false, updated_at = now()
+      WHERE code <> ALL($1::text[]) AND is_active = true`,
+    [activeCodes]
+  );
 }
 
 async function seedProducts(client) {
   for (const product of PRODUCTS) {
     const result = await client.query(
       `INSERT INTO public.products
-         (id, category_id, name, slug, description, is_active,
+         (category_id, name, slug, description, is_active,
           min_order, is_featured, supports_long_sleeve, long_sleeve_surcharge,
           supports_zipper, estimated_days_min, estimated_days_max,
-          default_print_method, highlights, aliases)
-       SELECT $1, c.id, $2, $3, $4, true,
-              $5, $6, $7, $8,
-              $9, $10, $11,
-              $12, $13::jsonb, $14::text[]
+          default_print_method, highlights, aliases,
+          product_code, model, drive_file_id)
+       SELECT c.id, $1, $2, $3, true,
+              $4, $5, $6, $7,
+              $8, $9, $10,
+              $11, $12::jsonb, $13::text[],
+              $14, $15, $16
        FROM public.categories c
-       WHERE c.slug = $15
+       WHERE c.slug = $17
        ON CONFLICT (slug) DO UPDATE SET
          category_id = EXCLUDED.category_id,
          name = EXCLUDED.name,
          description = EXCLUDED.description,
-         is_active = EXCLUDED.is_active,
+         is_active = true,
          min_order = EXCLUDED.min_order,
          is_featured = EXCLUDED.is_featured,
          supports_long_sleeve = EXCLUDED.supports_long_sleeve,
@@ -186,9 +186,11 @@ async function seedProducts(client) {
          default_print_method = EXCLUDED.default_print_method,
          highlights = EXCLUDED.highlights,
          aliases = EXCLUDED.aliases,
+         product_code = EXCLUDED.product_code,
+         model = EXCLUDED.model,
+         drive_file_id = EXCLUDED.drive_file_id,
          updated_at = now()`,
       [
-        product.id,
         product.name,
         product.slug,
         product.description,
@@ -202,6 +204,9 @@ async function seedProducts(client) {
         product.defaultPrintMethod,
         JSON.stringify(product.highlights ?? []),
         product.aliases ?? [],
+        product.product_code,
+        product.model,
+        product.drive_file_id,
         product.category
       ]
     );
@@ -212,152 +217,251 @@ async function seedProducts(client) {
       );
     }
   }
+
+  // Produk template lama tidak dihapus, hanya dinonaktifkan agar keluar dari
+  // katalog aktif dan riwayat pesanan tetap aman.
+  await client.query(
+    `UPDATE public.products
+        SET is_active = false, updated_at = now()
+      WHERE slug = ANY($1::text[]) AND is_active = true`,
+    [OLD_TEMPLATE_SLUGS]
+  );
+
+  // Aturan harga milik produk nonaktif juga dinonaktifkan agar tidak
+  // mengganggu agregasi pricing_rules live.
+  await client.query(
+    `UPDATE public.pricing_rules pr
+        SET is_active = false, updated_at = now()
+       FROM public.products p
+      WHERE pr.product_id = p.id
+        AND p.is_active = false
+        AND pr.is_active = true`
+  );
 }
 
-async function seedProductImages(client) {
+async function cleanupPlaceholderImages(client) {
+  // DS tidak memakai gambar placeholder; foto produk diunggah ke Supabase
+  // Storage lewat scripts/uploadCatalogImages.js.
+  await client.query(
+    `DELETE FROM public.product_images
+      WHERE image_url ILIKE '%placehold.co%'`
+  );
+}
+
+async function seedProductMaterials(client) {
   for (const product of PRODUCTS) {
-    if (!product.image_url) continue;
-
-    const result = await client.query(
-      `INSERT INTO public.product_images
-         (product_id, image_url, alt_text, sort_order, permission_approved)
-       SELECT p.id, $1, $2, 0, true
-       FROM public.products p
-       WHERE p.slug = $3
-       ON CONFLICT (product_id, md5(image_url)) DO UPDATE SET
-         alt_text = EXCLUDED.alt_text,
-         sort_order = EXCLUDED.sort_order,
-         permission_approved = EXCLUDED.permission_approved`,
-      [product.image_url, product.name, product.slug]
-    );
-
-    if (result.rowCount === 0) {
-      throw new Error(`Produk "${product.slug}" tidak ditemukan untuk product_images.`);
+    const materialCode = product.compatibleFabrics?.[0];
+    if (!materialCode) {
+      throw new Error(`Produk "${product.slug}" tidak memiliki bahan.`);
     }
+
+    const { rows } = await client.query(
+      'SELECT id FROM public.products WHERE product_code = $1 LIMIT 1',
+      [product.product_code]
+    );
+    if (rows.length === 0) {
+      throw new Error(`Produk "${product.product_code}" tidak ditemukan.`);
+    }
+    const productId = rows[0].id;
+
+    const { rows: materialRows } = await client.query(
+      'SELECT id FROM public.materials WHERE code = $1 LIMIT 1',
+      [materialCode]
+    );
+    if (materialRows.length === 0) {
+      throw new Error(`Bahan "${materialCode}" tidak ditemukan.`);
+    }
+    const materialId = materialRows[0].id;
+
+    // Relasi bahan DS bersifat tunggal per produk.
+    await client.query(
+      `DELETE FROM public.product_materials
+        WHERE product_id = $1 AND material_id <> $2`,
+      [productId, materialId]
+    );
+    await client.query(
+      'UPDATE public.product_materials SET is_default = false WHERE product_id = $1',
+      [productId]
+    );
+    await client.query(
+      `INSERT INTO public.product_materials (product_id, material_id, is_default)
+       VALUES ($1, $2, true)
+       ON CONFLICT (product_id, material_id) DO UPDATE SET is_default = true`,
+      [productId, materialId]
+    );
   }
 }
 
-async function upsertProductMaterial(client, productSlug, materialCode, isDefault) {
+async function upsertGlobalPricingRule(client, rule) {
+  await client.query(
+    `INSERT INTO public.pricing_rules (
+       product_id, material_id, min_quantity, max_quantity,
+       min_unit_price, max_unit_price, min_additional_fee, max_additional_fee,
+       calculation_notes, source_type, source_note,
+       owner_approved, owner_approved_at, is_active,
+       rule_code, component_name, service_type, material_provider,
+       status_rule, unit
+     )
+     VALUES (
+       NULL, NULL, $1, $2,
+       $3, $4, 0, 0,
+       $5, $6, $7,
+       true, now(), true,
+       $8, $9, $10, $11,
+       $12, $13
+     )
+     ON CONFLICT (rule_code) WHERE rule_code IS NOT NULL DO UPDATE SET
+       product_id = NULL,
+       material_id = NULL,
+       min_quantity = EXCLUDED.min_quantity,
+       max_quantity = EXCLUDED.max_quantity,
+       min_unit_price = EXCLUDED.min_unit_price,
+       max_unit_price = EXCLUDED.max_unit_price,
+       min_additional_fee = EXCLUDED.min_additional_fee,
+       max_additional_fee = EXCLUDED.max_additional_fee,
+       calculation_notes = EXCLUDED.calculation_notes,
+       source_type = EXCLUDED.source_type,
+       source_note = EXCLUDED.source_note,
+       owner_approved = EXCLUDED.owner_approved,
+       owner_approved_at = COALESCE(
+         public.pricing_rules.owner_approved_at,
+         EXCLUDED.owner_approved_at
+       ),
+       is_active = true,
+       component_name = EXCLUDED.component_name,
+       service_type = EXCLUDED.service_type,
+       material_provider = EXCLUDED.material_provider,
+       status_rule = EXCLUDED.status_rule,
+       unit = EXCLUDED.unit,
+       updated_at = now()`,
+    [
+      rule.min_quantity,
+      rule.max_quantity,
+      rule.min_unit_price,
+      rule.max_unit_price,
+      rule.notes,
+      mapSourceType(rule.status_rule),
+      `${DS_SOURCE_NOTE}: ${rule.notes}`,
+      rule.rule_code,
+      rule.component_name,
+      rule.service_type,
+      rule.material_provider,
+      rule.status_rule,
+      rule.unit
+    ]
+  );
+}
+
+async function upsertProductPricingRule(client, rule) {
   const result = await client.query(
-    `INSERT INTO public.product_materials (product_id, material_id, is_default)
-     SELECT p.id, m.id, $1
+    `INSERT INTO public.pricing_rules (
+       product_id, material_id, min_quantity, max_quantity,
+       min_unit_price, max_unit_price, min_additional_fee, max_additional_fee,
+       calculation_notes, source_type, source_note,
+       owner_approved, owner_approved_at, is_active,
+       rule_code, component_name, service_type, material_provider,
+       status_rule, unit
+     )
+     SELECT
+       p.id, pm.material_id, $1, $2,
+       $3, $4, 0, 0,
+       $5, $6, $7,
+       true, now(), true,
+       $8, $9, $10, $11,
+       $12, $13
      FROM public.products p
-     JOIN public.materials m ON m.code = $2
-     WHERE p.slug = $3
-     ON CONFLICT (product_id, material_id) DO UPDATE SET
-       is_default = EXCLUDED.is_default`,
-    [isDefault, materialCode, productSlug]
+     JOIN public.product_materials pm
+       ON pm.product_id = p.id AND pm.is_default = true
+     WHERE p.product_code = $14
+     LIMIT 1
+     ON CONFLICT (rule_code) WHERE rule_code IS NOT NULL DO UPDATE SET
+       product_id = EXCLUDED.product_id,
+       material_id = EXCLUDED.material_id,
+       min_quantity = EXCLUDED.min_quantity,
+       max_quantity = EXCLUDED.max_quantity,
+       min_unit_price = EXCLUDED.min_unit_price,
+       max_unit_price = EXCLUDED.max_unit_price,
+       min_additional_fee = EXCLUDED.min_additional_fee,
+       max_additional_fee = EXCLUDED.max_additional_fee,
+       calculation_notes = EXCLUDED.calculation_notes,
+       source_type = EXCLUDED.source_type,
+       source_note = EXCLUDED.source_note,
+       owner_approved = EXCLUDED.owner_approved,
+       owner_approved_at = COALESCE(
+         public.pricing_rules.owner_approved_at,
+         EXCLUDED.owner_approved_at
+       ),
+       is_active = true,
+       component_name = EXCLUDED.component_name,
+       service_type = EXCLUDED.service_type,
+       material_provider = EXCLUDED.material_provider,
+       status_rule = EXCLUDED.status_rule,
+       unit = EXCLUDED.unit,
+       updated_at = now()`,
+    [
+      rule.min_quantity,
+      rule.max_quantity,
+      rule.min_unit_price,
+      rule.max_unit_price,
+      rule.notes,
+      mapSourceType(rule.status_rule),
+      `${DS_SOURCE_NOTE}: ${rule.notes}`,
+      rule.rule_code,
+      rule.component_name,
+      rule.service_type,
+      rule.material_provider,
+      rule.status_rule,
+      rule.unit,
+      rule.product_code
+    ]
   );
 
   if (result.rowCount === 0) {
     throw new Error(
-      `Pasangan product_materials tidak valid: "${productSlug}" + "${materialCode}".`
+      `Gagal seed pricing_rules ${rule.rule_code} untuk produk "${rule.product_code}".`
     );
   }
 }
 
-async function seedProductMaterials(client) {
-  const materialCodes = new Set(FABRICS.map((fabric) => fabric.code));
-
-  for (const product of PRODUCTS) {
-    const compatible = product.compatibleFabrics ?? [];
-
-    for (const materialCode of compatible) {
-      if (!materialCodes.has(materialCode)) {
-        throw new Error(
-          `Bahan "${materialCode}" pada produk "${product.slug}" tidak ada di FABRICS.`
-        );
-      }
-    }
-
-    // Dua tahap agar partial unique index "maksimal 1 default per produk"
-    // tetap terpenuhi bila default bergeser pada seed ulang.
-    for (const materialCode of compatible) {
-      await upsertProductMaterial(client, product.slug, materialCode, false);
-    }
-
-    if (compatible.length > 0) {
-      await upsertProductMaterial(client, product.slug, compatible[0], true);
-    }
-  }
-}
-
 async function seedPricingRules(client) {
-  const materialCodes = new Set(FABRICS.map((fabric) => fabric.code));
+  // Nonaktifkan aturan lama non-DS/template yang masih aktif agar tidak
+  // bentrok dengan aturan DS yang akan di-upsert.
+  await client.query(
+    `UPDATE public.pricing_rules
+        SET is_active = false, updated_at = now()
+      WHERE is_active = true
+        AND (rule_code IS NULL OR rule_code NOT LIKE 'RL%')`
+  );
 
-  for (const product of PRODUCTS) {
-    const prices = product.fabricPrices ?? {};
-    const compatible = product.compatibleFabrics ?? [];
-
-    for (const materialCode of compatible) {
-      if (!Object.prototype.hasOwnProperty.call(prices, materialCode)) {
-        throw new Error(
-          `Harga bahan "${materialCode}" untuk produk "${product.slug}" belum tersedia.`
-        );
-      }
-    }
-
-    for (const [materialCode, unitPrice] of Object.entries(prices)) {
-      if (!compatible.includes(materialCode) || !materialCodes.has(materialCode)) {
-        throw new Error(
-          `Harga bahan "${materialCode}" tidak ada di compatibleFabrics/FABRICS untuk produk "${product.slug}".`
-        );
-      }
-
-      const result = await client.query(
-        `INSERT INTO public.pricing_rules (
-           product_id, material_id, min_quantity, max_quantity,
-           min_unit_price, max_unit_price, min_additional_fee, max_additional_fee,
-           calculation_notes, source_type, source_note,
-           owner_approved, owner_approved_at, is_active
-         )
-         SELECT p.id, m.id, p.min_order, NULL::integer,
-                $1, $1, 0, 0,
-                $2, 'synthetic', $3,
-                true, now(), true
-         FROM public.products p
-         JOIN public.materials m ON m.code = $4
-         WHERE p.slug = $5
-         ON CONFLICT (product_id, COALESCE(material_id, 0::bigint), min_quantity, COALESCE(max_quantity, -1::integer)) WHERE is_active = true
-         DO UPDATE SET
-           min_unit_price = EXCLUDED.min_unit_price,
-           max_unit_price = EXCLUDED.max_unit_price,
-           min_additional_fee = EXCLUDED.min_additional_fee,
-           max_additional_fee = EXCLUDED.max_additional_fee,
-           calculation_notes = EXCLUDED.calculation_notes,
-           source_type = EXCLUDED.source_type,
-           source_note = EXCLUDED.source_note,
-           owner_approved = EXCLUDED.owner_approved,
-           owner_approved_at = COALESCE(public.pricing_rules.owner_approved_at, EXCLUDED.owner_approved_at),
-           updated_at = now()
-         WHERE public.pricing_rules.source_type = 'synthetic'`,
-        [unitPrice, PRICING_NOTES, PRICING_SOURCE_NOTE, materialCode, product.slug]
-      );
-
-      if (result.rowCount === 0) {
-        throw new Error(
-          `Gagal seed pricing_rules untuk "${product.slug}" + "${materialCode}".`
-        );
-      }
+  for (const rule of PRICING_RULES) {
+    if (!rule.product_code) {
+      await upsertGlobalPricingRule(client, rule);
+    } else {
+      await upsertProductPricingRule(client, rule);
     }
   }
+
+  const activeRuleCodes = PRICING_RULES.map((rule) => rule.rule_code);
+  await client.query(
+    `UPDATE public.pricing_rules
+        SET is_active = false, updated_at = now()
+      WHERE rule_code LIKE 'RL%'
+        AND rule_code <> ALL($1::text[])
+        AND is_active = true`,
+    [activeRuleCodes]
+  );
 }
 
 async function syncSequences(client) {
-  await client.query(
-    `SELECT setval(
-       pg_get_serial_sequence('public.products', 'id'),
-       (SELECT MAX(id) FROM public.products),
-       true
-     )`
-  );
-  await client.query(
-    `SELECT setval(
-       pg_get_serial_sequence('public.materials', 'id'),
-       (SELECT MAX(id) FROM public.materials),
-       true
-     )`
-  );
+  for (const table of ['products', 'materials', 'categories', 'pricing_rules']) {
+    await client.query(
+      `SELECT setval(
+         pg_get_serial_sequence('public.${table}', 'id'),
+         COALESCE((SELECT MAX(id) FROM public.${table}), 1),
+         true
+       )`
+    );
+  }
 }
 
 async function seedCatalog() {
@@ -371,7 +475,7 @@ async function seedCatalog() {
     await seedCategories(client);
     await seedMaterials(client);
     await seedProducts(client);
-    await seedProductImages(client);
+    await cleanupPlaceholderImages(client);
     await seedProductMaterials(client);
     await seedPricingRules(client);
     await syncSequences(client);
@@ -396,7 +500,9 @@ async function main() {
     );
   }
 
-  console.log('Seeding katalog (kategori, bahan, produk, gambar, relasi, harga)...');
+  console.log(
+    'Seeding katalog DS (kategori, bahan, produk, relasi, aturan harga)...'
+  );
   await seedCatalog();
 
   console.log('Seeding admin dashboard awal...');
@@ -404,12 +510,14 @@ async function main() {
 
   const { rows } = await postgres.query(
     `SELECT
-       (SELECT COUNT(*)::int FROM public.categories) AS categories,
-       (SELECT COUNT(*)::int FROM public.products) AS products,
-       (SELECT COUNT(*)::int FROM public.materials) AS materials,
+       (SELECT COUNT(*)::int FROM public.categories WHERE is_active = true) AS categories_active,
+       (SELECT COUNT(*)::int FROM public.products WHERE is_active = true) AS products_active,
+       (SELECT COUNT(*)::int FROM public.products WHERE is_active = false) AS products_inactive,
+       (SELECT COUNT(*)::int FROM public.materials WHERE is_active = true) AS materials_active,
        (SELECT COUNT(*)::int FROM public.product_images) AS product_images,
        (SELECT COUNT(*)::int FROM public.product_materials) AS product_materials,
-       (SELECT COUNT(*)::int FROM public.pricing_rules) AS pricing_rules,
+       (SELECT COUNT(*)::int FROM public.pricing_rules WHERE is_active = true) AS pricing_rules_active,
+       (SELECT COUNT(*)::int FROM public.pricing_rules WHERE rule_code IS NOT NULL AND is_active = true) AS pricing_rules_ds,
        (SELECT COUNT(*)::int FROM public.users) AS users,
        (SELECT COUNT(*)::int FROM public.order_notes) AS order_notes`
   );
